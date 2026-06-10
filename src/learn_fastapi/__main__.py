@@ -22,7 +22,7 @@ def main() -> None:
     uvicorn.run(
         "learn_fastapi.app:app",
         reload=is_dev,
-        reload_dir=["src/learn_fastapi"] if is_dev else None,
+        reload_dirs=["src/learn_fastapi"] if is_dev else None,
         host="0.0.0.0",
         port=8000,
     )

@@ -15,7 +15,11 @@ def test_main_starts_uvicorn(mocker: MockerFixture) -> None:
     main()
 
     uvicorn_spy.run.assert_called_once_with(
-        "learn_fastapi.app:app", reload=True, host="0.0.0.0", port=8000
+        "learn_fastapi.app:app",
+        reload=True,
+        reload_dirs=["src/learn_fastapi"],
+        host="0.0.0.0",
+        port=8000,
     )
 
 

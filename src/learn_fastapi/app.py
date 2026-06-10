@@ -123,7 +123,7 @@ def create_app() -> FastAPI:
     @app.get("/docs", include_in_schema=False)
     async def custom_swagger_ui_html() -> HTMLResponse:
         openapi_url = app.openapi_url
-        assert openapi_url is not None  # noqa: S101
+        assert openapi_url is not None
         html = get_swagger_ui_html(openapi_url=openapi_url, title=f"{app.title} - Swagger UI")
         content = bytes(html.body).decode()
         # Inject theme init, toggle button, and dark mode CSS
@@ -138,7 +138,7 @@ def create_app() -> FastAPI:
     @app.get("/redoc", include_in_schema=False)
     async def custom_redoc_html() -> HTMLResponse:
         openapi_url = app.openapi_url
-        assert openapi_url is not None  # noqa: S101
+        assert openapi_url is not None
         html = get_redoc_html(openapi_url=openapi_url, title=f"{app.title} - ReDoc")
         content = bytes(html.body).decode()
         content = content.replace("<head>", "<head>" + _THEME_INIT_SCRIPT)
