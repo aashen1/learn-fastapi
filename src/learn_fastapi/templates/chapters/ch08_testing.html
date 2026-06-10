@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH8. 测试 - Learn FastAPI{% endblock %}
+{% block title %}Ch8. 测试 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH8. 测试</h1>
+<h1>测试</h1>
 <p>没有测试的代码就像没有安全带的汽车 —— 能跑，但出事就是大事故。测试是保障代码质量的最后一道防线。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -45,7 +45,7 @@ def test_health_check():
 </table>
 
 <div class="callout callout-source">
-  测试文件目录：<a class="source-link" href="/static/../tests/">tests/</a>
+  测试文件目录：<span class="source-link" title="在 IDE 中打开此文件">tests/</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -141,7 +141,7 @@ app.dependency_overrides[get_current_user] = override_get_current_user
 # app.dependency_overrides.pop(get_current_user)</code></pre>
 
 <div class="callout callout-source">
-  测试配置与 fixture：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+  测试配置与 fixture：<span class="source-link" title="在 IDE 中打开此文件">tests/conftest.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -226,7 +226,7 @@ def _setup_db() -> None:
 </ul>
 
 <div class="callout callout-source">
-  完整 conftest.py：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+  完整 conftest.py：<span class="source-link" title="在 IDE 中打开此文件">tests/conftest.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -295,7 +295,7 @@ def test_delete_item():
 </ul>
 
 <div class="callout callout-source">
-  完整 test_items.py：<a class="source-link" href="/static/../tests/test_items.py">tests/test_items.py</a>
+  完整 test_items.py：<span class="source-link" title="在 IDE 中打开此文件">tests/test_items.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -370,8 +370,8 @@ def test_get_me_invalid_token():
 </ul>
 
 <div class="callout callout-source">
-  完整 test_auth.py：<a class="source-link" href="/static/../tests/test_auth.py">tests/test_auth.py</a>
-  <br>测试配置：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+  完整 test_auth.py：<span class="source-link" title="在 IDE 中打开此文件">tests/test_auth.py</span>
+  <br>测试配置：<span class="source-link" title="在 IDE 中打开此文件">tests/conftest.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->

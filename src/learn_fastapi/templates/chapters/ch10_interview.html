@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH10. 面试冲刺 - Learn FastAPI{% endblock %}
+{% block title %}Ch10. 面试冲刺 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH10. 面试冲刺</h1>
+<h1>面试冲刺</h1>
 <p>汇总全书核心知识点，以问答形式帮你快速回顾。每个问题都可以展开查看答案，点击章节链接回到对应内容深入复习。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -74,7 +74,7 @@
     <p><strong>CORS</strong>（Cross-Origin Resource Sharing）是浏览器的安全策略：默认情况下，网页的 JavaScript 只能请求同源（同协议+域名+端口）的 API。跨域请求会被浏览器拦截。</p>
     <p>前后端分离时，前端 <code>localhost:3000</code> 访问后端 <code>localhost:8000</code> 就是跨域。服务器需要返回 <code>Access-Control-Allow-Origin</code> 等响应头来告诉浏览器"允许跨域"。</p>
     <p>FastAPI 中使用 <code>CORSMiddleware</code> 配置允许的源、方法和头。注意：CORS 是浏览器策略，Postman/curl 不受限制。</p>
-    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+    <a class="source-link" href="/tutorial/ch7">Ch7</a>
   </div>
 </details>
 
@@ -92,7 +92,7 @@
       <li><code>alembic downgrade -1</code>：回退一个版本</li>
     </ul>
     <p>开发阶段可以用 <code>create_all()</code> 快速建表，但生产环境必须用 Alembic，因为生产数据库有真实数据，不能删表重建。</p>
-    <a class="source-link" href="/tutorial/ch5">Ch5</a>
+    <a class="source-link" href="/tutorial/ch4">Ch4</a>
   </div>
 </details>
 
@@ -117,7 +117,7 @@
       <li><code>subqueryload()</code>：用子查询加载关联数据</li>
     </ul>
     <p>SQLAlchemy 2.0 中：<code>select(Order).options(selectinload(Order.user))</code>，只需 2 次查询而非 N+1 次。</p>
-    <a class="source-link" href="/tutorial/ch5">Ch5</a>
+    <a class="source-link" href="/tutorial/ch4">Ch4</a>
   </div>
 </details>
 
@@ -135,7 +135,7 @@
       <li><strong>全局异常处理器</strong>：用 <code>@app.exception_handler(SomeException)</code> 统一处理未捕获异常，返回自定义格式</li>
     </ul>
     <p>最佳实践：业务错误用 HTTPException，校验错误交给 Pydantic，未预期错误用全局处理器兜底并记录日志。</p>
-    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+    <a class="source-link" href="/tutorial/ch7">Ch7</a>
   </div>
 </details>
 
@@ -145,7 +145,7 @@
     <p>依赖注入（DI）是一种设计模式：组件不自己创建依赖，而是声明"我需要什么"，由框架自动提供。FastAPI 通过 <code>Depends()</code> 实现。</p>
     <p>核心特性：依赖可以嵌套（A 依赖 B，B 依赖 C，框架递归解析）；同一请求内依赖结果默认缓存；依赖函数可以用 <code>yield</code> 管理资源生命周期（如数据库事务）。</p>
     <p>典型用法：数据库会话注入、分页参数复用、认证用户注入。测试时可通过 <code>app.dependency_overrides</code> 替换依赖。</p>
-    <a class="source-link" href="/tutorial/ch4">Ch4</a>
+    <a class="source-link" href="/tutorial/ch5">Ch5</a>
   </div>
 </details>
 
@@ -155,7 +155,7 @@
     <p>中间件按<strong>注册顺序</strong>形成洋葱模型：最后注册的中间件最先执行请求处理逻辑，最后执行响应处理逻辑。</p>
     <p>例如注册顺序为 A → B → C，请求经过顺序是 C → B → A → 路由 → A → B → C。即最外层中间件最先接触请求和最后接触响应。</p>
     <p>注意：<code>@app.middleware("http")</code> 装饰器注册的中间件，先注册的在内层。而 <code>app.add_middleware()</code> 添加的中间件，先添加的在外层。两者混用时要注意执行顺序。</p>
-    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+    <a class="source-link" href="/tutorial/ch7">Ch7</a>
   </div>
 </details>
 
@@ -172,7 +172,7 @@
       <li><code>AsyncClient</code>（异步）：需要 <code>pytest-asyncio</code>，能测试真实的异步行为</li>
     </ul>
     <p>关键技巧：用 <code>app.dependency_overrides</code> 替换数据库等依赖为测试版本，避免影响真实数据。测试数据库用 SQLite 内存模式，每个测试函数独立创建和销毁。</p>
-    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+    <a class="source-link" href="/tutorial/ch8">Ch8</a>
   </div>
 </details>
 
