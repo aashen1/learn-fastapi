@@ -21,7 +21,7 @@ docs-build = "mkdocs build"
 # Build
 build = "python -m build"
 # Development server
-dev = "uvicorn learn_fastapi.app:app --reload"
+dev = "uvicorn learn_fastapi.app:app --reload --reload-dir src/learn_fastapi"
 
 [dependencies]
 python = "3.12.*"
