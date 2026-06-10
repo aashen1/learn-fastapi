@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH9. 进阶主题 - Learn FastAPI{% endblock %}
+{% block title %}Ch9. 进阶主题 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH9. 进阶主题</h1>
+<h1>进阶主题</h1>
 <p>掌握了基础之后，让我们探索 FastAPI 的高级特性——后台任务、文件上传、WebSocket 和部署配置。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -93,7 +93,7 @@ async def upload_large_file(file: UploadFile = File(...)):
     return {"filename": file.filename, "size": total_size}</code></pre>
 
 <div class="callout callout-source">
-  文件上传路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/upload.py">routers/upload.py</a>
+  文件上传路由：<span class="source-link" title="在 IDE 中打开此文件">routers/upload.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -151,7 +151,7 @@ async def websocket_chat(websocket: WebSocket):
         manager.disconnect(websocket)</code></pre>
 
 <div class="callout callout-source">
-  WebSocket 路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/ws.py">routers/ws.py</a>
+  WebSocket 路由：<span class="source-link" title="在 IDE 中打开此文件">routers/ws.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -236,10 +236,10 @@ uvicorn learn_fastapi.main:app --workers 4 --host 0.0.0.0 --port 80</code></pre>
       选择一个文件，点击 Upload 发送。文件以 <code>multipart/form-data</code> 格式上传。
     </p>
     <input type="file" id="upload-file">
-    <button onclick="uploadFile()">Upload</button>
+    <button onclick="uploadFile()">上传</button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Select a file and click "Upload" to see the result</pre>
+      <pre class="demo-response-body">选择文件后点击"上传"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -261,12 +261,12 @@ uvicorn learn_fastapi.main:app --workers 4 --host 0.0.0.0 --port 80</code></pre>
       点击 Connect 建立 WebSocket 连接，输入消息点击 Send，服务器会原样返回。点击 Disconnect 断开连接。
     </p>
     <div class="ws-demo">
-      <button onclick="wsConnect('/ws/echo', 'ws-messages')">Connect</button>
-      <button onclick="wsDisconnect()">Disconnect</button>
+      <button onclick="wsConnect('/ws/echo', 'ws-messages')">连接</button>
+      <button onclick="wsDisconnect()">断开</button>
       <div id="ws-messages" class="ws-messages"></div>
       <div class="ws-input-row">
         <input type="text" id="ws-message" placeholder="Type a message...">
-        <button onclick="wsSend(document.getElementById('ws-message').value)">Send</button>
+        <button onclick="wsSend(document.getElementById('ws-message').value)">发送</button>
       </div>
     </div>
   </div>
@@ -282,8 +282,8 @@ uvicorn learn_fastapi.main:app --workers 4 --host 0.0.0.0 --port 80</code></pre>
 </div>
 
 <div class="callout callout-source">
-  文件上传路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/upload.py">routers/upload.py</a>
-  <br>WebSocket 路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/ws.py">routers/ws.py</a>
+  文件上传路由：<span class="source-link" title="在 IDE 中打开此文件">routers/upload.py</span>
+  <br>WebSocket 路由：<span class="source-link" title="在 IDE 中打开此文件">routers/ws.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->

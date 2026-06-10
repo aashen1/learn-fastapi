@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH7. 中间件与错误处理 - Learn FastAPI{% endblock %}
+{% block title %}Ch7. 中间件与错误处理 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH7. 中间件与错误处理</h1>
+<h1>中间件与错误处理</h1>
 <p>请求进入路由之前、响应离开路由之后 —— 中间件是横切关注点的最佳归宿，而统一的错误处理让 API 行为可预测。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -97,7 +97,7 @@ app.add_middleware(
 </table>
 
 <div class="callout callout-source">
-  CORS 中间件注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+  CORS 中间件注册：<span class="source-link" title="在 IDE 中打开此文件">app.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -148,8 +148,8 @@ class RawMiddleware:
         await self.app(scope, receive, send)</code></pre>
 
 <div class="callout callout-source">
-  TimingMiddleware 实现：<a class="source-link" href="/static/../src/learn_fastapi/middleware.py">middleware.py</a>
-  <br>中间件注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+  TimingMiddleware 实现：<span class="source-link" title="在 IDE 中打开此文件">middleware.py</span>
+  <br>中间件注册：<span class="source-link" title="在 IDE 中打开此文件">app.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -247,8 +247,8 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 }</code></pre>
 
 <div class="callout callout-source">
-  异常层级定义：<a class="source-link" href="/static/../src/learn_fastapi/exceptions.py">exceptions.py</a>
-  <br>异常处理器注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+  异常层级定义：<span class="source-link" title="在 IDE 中打开此文件">exceptions.py</span>
+  <br>异常处理器注册：<span class="source-link" title="在 IDE 中打开此文件">app.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -268,11 +268,11 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
       发送请求后，展开 Response Headers 查看 <code>X-Process-Time</code> 头，这就是 TimingMiddleware 添加的处理耗时（毫秒）。
     </p>
     <button onclick="apiCall('GET', '/items/', { panelId: 'demo-timing' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -294,11 +294,11 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
       请求一个不存在的 Item ID，触发 <code>NotFoundError</code>，返回 404 和结构化错误信息。
     </p>
     <button onclick="apiCall('GET', '/items/99999', { panelId: 'demo-notfound' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -325,11 +325,11 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
   "price": 9.99
 }</textarea>
     <button onclick="apiCall('POST', '/items/', { body: readJsonBody('validation-body'), panelId: 'demo-validation' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -357,14 +357,14 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
   "password": "test1234"
 }</textarea>
     <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('conflict-body'), panelId: 'demo-conflict' })">
-      Send Request (第一次：201)
+      发送请求（第一次：201）
     </button>
     <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('conflict-body'), panelId: 'demo-conflict' })">
-      Send Request (第二次：409)
+      发送请求（第二次：409）
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click a button to see the result</pre>
+      <pre class="demo-response-body">点击按钮查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>

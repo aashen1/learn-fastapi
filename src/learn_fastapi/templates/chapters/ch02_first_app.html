@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}CH2. 第一个 FastAPI 应用 — Learn FastAPI{% endblock %}
+{% block title %}Ch2. 第一个 FastAPI 应用 — Learn FastAPI{% endblock %}
 
 {% block content %}
 <h1>第一个 FastAPI 应用</h1>
@@ -50,7 +50,7 @@ app = FastAPI(lifespan=lifespan)</code></pre>
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/app.py</span>
   中 <code>create_app()</code> 函数展示了完整的应用工厂模式，包含 lifespan、中间件注册、路由挂载等。
 </div>
 
@@ -167,9 +167,9 @@ async def create_item(item_in: ItemCreate):  # FastAPI 自动解析 JSON → Ite
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/models/item.py</span>
   定义了 <code>ItemCreate</code> 模型，包含 <code>field_validator</code> 和 <code>model_validator</code>；
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/routers/items.py</span>
   展示了如何将 <code>ItemCreate</code> 用作请求体参数。
 </div>
 
@@ -220,9 +220,9 @@ async def get_current_user(user = Depends(get_current_user)):
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/models/item.py</span>
   中 <code>ItemResponse</code> 使用了 <code>from_attributes=True</code> 配置，使其能直接从 SQLAlchemy ORM 对象转换；
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/routers/items.py</span>
   中每个路由都指定了 <code>response_model</code> 和 <code>status_code</code>。
 </div>
 
@@ -236,15 +236,18 @@ async def get_current_user(user = Depends(get_current_user)):
   <div class="demo-panel-body">
     <p>最简单的健康检查端点，无需参数，直接返回应用状态。</p>
     <div class="demo-request">
-      <span class="demo-request-label">Request</span>
+      <div class="demo-request-label">Request</div>
       <span class="demo-request-method get">GET</span>
       <span class="demo-request-url">/health</span>
-      <button onclick="apiCall('GET', '/health')">发送请求</button>
     </div>
+    <button onclick="apiCall('GET', '/health', {panelId: 'demo-health'})">发送请求</button>
     <div class="demo-response">
-      <span class="demo-response-label">Response</span>
-      <div class="demo-response-status" id="demo-health-status"></div>
-      <pre class="demo-response-body" id="demo-health-body"></pre>
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
     </div>
   </div>
 </div>
@@ -255,15 +258,18 @@ async def get_current_user(user = Depends(get_current_user)):
   <div class="demo-panel-body">
     <p>通过 <code>skip</code> 和 <code>limit</code> 查询参数控制分页。修改参数值观察不同的返回结果。</p>
     <div class="demo-request">
-      <span class="demo-request-label">Request</span>
+      <div class="demo-request-label">Request</div>
       <span class="demo-request-method get">GET</span>
       <span class="demo-request-url">/items/?skip=<input id="demo-list-skip" type="number" value="0" style="width:4em">&amp;limit=<input id="demo-list-limit" type="number" value="5" style="width:4em"></span>
-      <button onclick="apiCall('GET', '/items/?skip=' + document.getElementById('demo-list-skip').value + '&limit=' + document.getElementById('demo-list-limit').value)">发送请求</button>
     </div>
+    <button onclick="apiCall('GET', '/items/?skip=' + document.getElementById('demo-list-skip').value + '&limit=' + document.getElementById('demo-list-limit').value, {panelId: 'demo-list'})">发送请求</button>
     <div class="demo-response">
-      <span class="demo-response-label">Response</span>
-      <div class="demo-response-status" id="demo-list-status"></div>
-      <pre class="demo-response-body" id="demo-list-body"></pre>
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
     </div>
   </div>
 </div>
@@ -274,11 +280,11 @@ async def get_current_user(user = Depends(get_current_user)):
   <div class="demo-panel-body">
     <p>发送 JSON 请求体创建新 Item。尝试修改字段值，观察验证效果（如 <code>price</code> 为负数、<code>name</code> 为空）。</p>
     <div class="demo-request">
-      <span class="demo-request-label">Request</span>
+      <div class="demo-request-label">Request</div>
       <span class="demo-request-method post">POST</span>
       <span class="demo-request-url">/items/</span>
-      <button onclick="apiCall('POST', '/items/', {body: readJsonBody('demo-create-body')})">发送请求</button>
     </div>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('demo-create-body'), panelId: 'demo-create'})">发送请求</button>
     <textarea id="demo-create-body" class="demo-body-editor" rows="8">{
   "name": "Widget",
   "description": "A useful widget for testing",
@@ -286,9 +292,12 @@ async def get_current_user(user = Depends(get_current_user)):
   "tags": ["tool", "demo"]
 }</textarea>
     <div class="demo-response">
-      <span class="demo-response-label">Response</span>
-      <div class="demo-response-status" id="demo-create-status"></div>
-      <pre class="demo-response-body" id="demo-create-body-resp"></pre>
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
     </div>
   </div>
 </div>
@@ -299,15 +308,18 @@ async def get_current_user(user = Depends(get_current_user)):
   <div class="demo-panel-body">
     <p>通过路径参数获取指定 ID 的 Item。先通过演示 3 创建一个 Item，然后用返回的 <code>id</code> 查询。</p>
     <div class="demo-request">
-      <span class="demo-request-label">Request</span>
+      <div class="demo-request-label">Request</div>
       <span class="demo-request-method get">GET</span>
       <span class="demo-request-url">/items/<input id="demo-get-id" type="number" value="1" style="width:4em"></span>
-      <button onclick="apiCall('GET', '/items/' + document.getElementById('demo-get-id').value)">发送请求</button>
     </div>
+    <button onclick="apiCall('GET', '/items/' + document.getElementById('demo-get-id').value, {panelId: 'demo-get'})">发送请求</button>
     <div class="demo-response">
-      <span class="demo-response-label">Response</span>
-      <div class="demo-response-status" id="demo-get-status"></div>
-      <pre class="demo-response-body" id="demo-get-body"></pre>
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
     </div>
   </div>
 </div>

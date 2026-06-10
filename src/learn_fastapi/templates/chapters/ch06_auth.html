@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH6. 认证与授权 - Learn FastAPI{% endblock %}
+{% block title %}Ch6. 认证与授权 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH6. 认证与授权</h1>
+<h1>认证与授权</h1>
 <p>谁能访问？能做什么？—— 这是每个生产级 API 必须回答的问题。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -112,9 +112,9 @@ async def read_me(token: str = Depends(oauth2_scheme)):
 └──────────┘                             └──────────┘</code></pre>
 
 <div class="callout callout-source">
-  JWT 创建与验证：<a class="source-link" href="/static/../src/learn_fastapi/auth/jwt.py">auth/jwt.py</a>
-  <br>认证依赖注入：<a class="source-link" href="/static/../src/learn_fastapi/auth/dependencies.py">auth/dependencies.py</a>
-  <br>认证路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/auth.py">routers/auth.py</a>
+  JWT 创建与验证：<span class="source-link" title="在 IDE 中打开此文件">auth/jwt.py</span>
+  <br>认证依赖注入：<span class="source-link" title="在 IDE 中打开此文件">auth/dependencies.py</span>
+  <br>认证路由：<span class="source-link" title="在 IDE 中打开此文件">routers/auth.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -151,7 +151,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 </ul>
 
 <div class="callout callout-source">
-  密码哈希与验证：<a class="source-link" href="/static/../src/learn_fastapi/auth/password.py">auth/password.py</a>
+  密码哈希与验证：<span class="source-link" title="在 IDE 中打开此文件">auth/password.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -177,11 +177,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
   "password": "testpass123"
 }</textarea>
     <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('register-body'), panelId: 'demo-register' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -208,11 +208,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
   "password": "testpass123"
 }</textarea>
     <button onclick="apiCall('POST', '/auth/token', { body: readJsonBody('login-body'), panelId: 'demo-login' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -234,11 +234,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
       此请求会自动携带上一步登录获得的 Token（通过 <code>Authorization: Bearer &lt;token&gt;</code> 请求头）。
     </p>
     <button onclick="apiCall('GET', '/auth/me', { auth: true, panelId: 'demo-me' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -260,11 +260,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
       此请求使用一个伪造的 Token，服务器将返回 401 Unauthorized。
     </p>
     <button onclick="apiCall('GET', '/auth/me', { auth: false, headers: { 'Authorization': 'Bearer invalid.token.here' }, panelId: 'demo-me-invalid' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
