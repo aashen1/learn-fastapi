@@ -53,6 +53,12 @@ class Settings(BaseSettings):
         description="Async database URL. Defaults to sqlite+aiosqlite:///./learn_fastapi.db if empty.",
     )
 
+    # Security
+    secret_key: str = Field(
+        default="dev-secret-key-change-in-production",
+        description="Secret key for JWT signing. MUST be changed in production.",
+    )
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

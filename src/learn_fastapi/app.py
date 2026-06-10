@@ -11,7 +11,10 @@ from learn_fastapi.config import get_settings
 from learn_fastapi.core import configure_logging, get_logger
 from learn_fastapi.db.base import Base
 from learn_fastapi.db.engine import get_engine
+from learn_fastapi.db.models import ItemModel  # noqa: F401 ensure table is registered
+from learn_fastapi.db.user_model import UserModel  # noqa: F401 ensure table is registered
 from learn_fastapi.routers import items_router
+from learn_fastapi.routers.auth import router as auth_router
 
 
 @asynccontextmanager
@@ -47,6 +50,7 @@ def create_app() -> FastAPI:
 
     # Register routers
     app.include_router(items_router)
+    app.include_router(auth_router)
 
     return app
 
