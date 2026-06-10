@@ -14,11 +14,12 @@ _env = Environment(loader=FileSystemLoader(str(_templates_dir)), autoescape=True
 router = APIRouter(tags=["tutorial"])
 
 CHAPTERS = [
-    {"id": "ch1", "title": "Python 前置知识", "template": "chapters/ch01_primer.html"},
+    {"id": "ch0", "title": "Web API 基础", "template": "chapters/ch00_api_basics.html"},
+    {"id": "ch1", "title": "Python 核心特性", "template": "chapters/ch01_primer.html"},
     {"id": "ch2", "title": "第一个 FastAPI 应用", "template": "chapters/ch02_first_app.html"},
-    {"id": "ch3", "title": "Pydantic 深入", "template": "chapters/ch03_pydantic.html"},
-    {"id": "ch4", "title": "依赖注入", "template": "chapters/ch04_di.html"},
-    {"id": "ch5", "title": "数据库集成", "template": "chapters/ch05_database.html"},
+    {"id": "ch3", "title": "Pydantic 数据校验", "template": "chapters/ch03_pydantic.html"},
+    {"id": "ch4", "title": "数据库集成", "template": "chapters/ch04_database.html"},
+    {"id": "ch5", "title": "依赖注入", "template": "chapters/ch05_di.html"},
     {"id": "ch6", "title": "认证与授权", "template": "chapters/ch06_auth.html"},
     {"id": "ch7", "title": "中间件与错误处理", "template": "chapters/ch07_middleware.html"},
     {"id": "ch8", "title": "测试", "template": "chapters/ch08_testing.html"},

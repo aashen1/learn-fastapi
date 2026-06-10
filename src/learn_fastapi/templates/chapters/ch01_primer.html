@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}CH1. Python 前置知识 — Learn FastAPI{% endblock %}
+{% block title %}Ch1. Python 核心特性 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>Python 前置知识</h1>
-<p>在正式学习 FastAPI 之前，我们需要掌握几个 Python 核心概念。FastAPI 的设计深度依赖这些特性，理解它们是写出优雅、高效 API 代码的基础。</p>
+<h1>Python 核心特性</h1>
+<p>在正式学习 FastAPI 之前，我们需要掌握几个 Python 核心概念。本章只讲 FastAPI 深度依赖的 Python 语言特性——类型注解、装饰器和 async/await。Pydantic 数据校验将在 Ch3 专门讲解。</p>
 
 <hr>
 
@@ -64,9 +64,9 @@ value: str | int | None = None</code></pre>
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：本项目中的类型注解实战——
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/models/item.py</span>
   中 <code>ItemCreate</code> 使用了 <code>str | None</code>、<code>list[str]</code>、<code>Field()</code> 等类型注解；
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/dependencies.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/dependencies.py</span>
   中 <code>PaginationParams</code> 使用了 <code>Query()</code> 注解查询参数。
 </div>
 
@@ -144,9 +144,9 @@ def read_root():
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：本项目
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/app.py</span>
   中的 <code>@app.get("/health")</code>，以及
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/routers/items.py</span>
   中的 <code>@router.get("/")</code>、<code>@router.post("/")</code> 等装饰器用法。
 </div>
 
@@ -221,84 +221,10 @@ asyncio.run(main())</code></pre>
 
 <div class="callout callout-source">
   <strong>源码参考</strong>：本项目
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/routers/items.py</span>
   中所有路由处理器都使用了 <code>async def</code>，配合 SQLAlchemy 的异步 session；
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/app.py</span>
   中的 <code>lifespan</code> 函数也是异步上下文管理器。
-</div>
-
-<hr>
-
-<h2>4. Pydantic 入门</h2>
-
-<h3>4.1 BaseModel：数据模型基类</h3>
-<p>Pydantic 是 FastAPI 的数据验证引擎。通过继承 <code>BaseModel</code> 定义数据模型，Pydantic 会自动：</p>
-<ul>
-  <li>解析输入数据并强制类型转换（如字符串 <code>"42"</code> → 整数 <code>42</code>）</li>
-  <li>根据注解验证数据合法性</li>
-  <li>提供清晰的错误信息</li>
-</ul>
-
-<pre><code class="language-python">from pydantic import BaseModel, Field
-
-class ItemCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100, description="Item name")
-    description: str | None = Field(default=None, max_length=500)
-    price: float = Field(gt=0, description="Price must be positive")
-    tags: list[str] = Field(default_factory=list)
-
-# 自动类型转换
-item = ItemCreate(name="Widget", description="A widget", price="9.99", tags=["tool"])
-print(item.price)        # 9.99 (float, 自动从字符串转换)
-print(item.model_dump()) # {'name': 'Widget', 'description': 'A widget', 'price': 9.99, 'tags': ['tool']}
-
-# 验证失败时抛出 ValidationError
-from pydantic import ValidationError
-try:
-    ItemCreate(name="", price=-1)
-except ValidationError as e:
-    print(e.error_count())  # 2 (name 太短, price 非正数)</code></pre>
-
-<h3>4.2 Field：字段约束与元数据</h3>
-<p><code>Field()</code> 为模型字段添加约束条件和文档元数据：</p>
-
-<pre><code class="language-python">from pydantic import BaseModel, Field
-
-class User(BaseModel):
-    username: str = Field(
-        min_length=3,
-        max_length=20,
-        pattern=r"^[a-zA-Z0-9_]+$",
-        description="Alphanumeric username",
-        examples=["alice_2024"],
-    )
-    age: int = Field(ge=0, le=150, description="User age")
-    email: str = Field(pattern=r"^[\w.-]+@[\w.-]+\.\w+$")</code></pre>
-
-<h3>4.3 pydantic-settings：配置管理</h3>
-<p><code>pydantic-settings</code> 扩展了 Pydantic，让模型能从环境变量和 <code>.env</code> 文件自动加载配置。FastAPI 项目通常用它管理数据库 URL、密钥等环境相关配置。</p>
-
-<pre><code class="language-python">from pydantic_settings import BaseSettings, SettingsConfigDict
-
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",          # 从 .env 文件读取
-        case_sensitive=False,     # 环境变量名不区分大小写
-    )
-
-    app_name: str = "my-app"
-    database_url: str = ""
-    secret_key: str = "dev-secret"
-
-# 自动从环境变量加载，无需手动 os.getenv()
-settings = Settings()</code></pre>
-
-<div class="callout callout-source">
-  <strong>源码参考</strong>：
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
-  展示了完整的 Pydantic 模型定义（<code>ItemCreate</code>、<code>ItemUpdate</code>、<code>ItemResponse</code>），包含 <code>field_validator</code> 和 <code>model_validator</code>；
-  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/config.py</a>
-  使用 <code>pydantic-settings</code> 的 <code>BaseSettings</code> 管理应用配置。
 </div>
 
 <hr>
@@ -315,10 +241,6 @@ settings = Settings()</code></pre>
     它调用 <code>app.get("/")</code>，返回一个装饰器函数，该函数将被装饰的函数注册为路径 "/" 的 GET 请求处理器。等价于 <code>app.add_api_route("/", handler, methods=["GET"])</code>。</li>
     <li><strong>FastAPI 中 <code>async def</code> 和 <code>def</code> 路由处理器有什么区别？</strong><br>
     <code>async def</code> 在事件循环中直接执行；普通 <code>def</code> 会被 FastAPI 放入线程池执行。CPU 密集型任务应使用同步 <code>def</code>，避免阻塞事件循环。</li>
-    <li><strong>Pydantic 的 <code>BaseModel</code> 和 <code>dataclass</code> 有什么区别？</strong><br>
-    <code>BaseModel</code> 提供自动数据验证、类型强制转换、JSON 序列化和错误信息。<code>dataclass</code> 是标准库的轻量数据容器，不做验证。FastAPI 使用 Pydantic 模型做请求/响应验证。</li>
-    <li><strong>pydantic-settings 的 <code>BaseSettings</code> 如何加载配置？</strong><br>
-    按优先级从高到低：构造函数显式传参 → 环境变量 → <code>.env</code> 文件 → 字段默认值。</li>
   </ol>
 </div>
 {% endblock %}

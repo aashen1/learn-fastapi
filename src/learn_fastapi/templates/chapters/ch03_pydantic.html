@@ -1,13 +1,82 @@
 {% extends "base.html" %}
 
-{% block title %}CH3. Pydantic 深入 - Learn FastAPI{% endblock %}
+{% block title %}Ch3. Pydantic 数据校验 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH3. Pydantic 深入</h1>
-<p>Pydantic 是 FastAPI 的数据校验和序列化引擎。本章深入模型设计模式、字段校验、序列化控制，以及 pydantic-settings 的回顾。</p>
+<h1>Pydantic 数据校验</h1>
+<p>Pydantic 是 FastAPI 的数据校验和序列化引擎。本章从 Pydantic 入门开始，逐步深入模型设计模式、字段校验和序列化控制。</p>
 
 <!-- ═══════════════════════════════════════════════════ -->
-<h2>3.1 模型设计模式</h2>
+<h2>1. Pydantic 入门</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<h3>1.1 BaseModel：数据模型基类</h3>
+<p>Pydantic 是 FastAPI 的数据校验引擎。通过继承 <code>BaseModel</code> 定义数据模型，Pydantic 会自动进行类型强制转换（如字符串 <code>"42"</code> → 整数 <code>42</code>）和数据校验，校验失败时抛出 <code>ValidationError</code>。</p>
+
+<pre><code class="language-python">from pydantic import BaseModel, Field
+
+class ItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100, description="Item name")
+    description: str | None = Field(default=None, max_length=500)
+    price: float = Field(gt=0, description="Price must be positive")
+    tags: list[str] = Field(default_factory=list)
+
+# 自动类型转换
+item = ItemCreate(name="Widget", description="A widget", price="9.99", tags=["tool"])
+print(item.price)        # 9.99 (float, 自动从字符串转换)
+print(item.model_dump()) # {'name': 'Widget', 'description': 'A widget', 'price': 9.99, 'tags': ['tool']}
+
+# 验证失败时抛出 ValidationError
+from pydantic import ValidationError
+try:
+    ItemCreate(name="", price=-1)
+except ValidationError as e:
+    print(e.error_count())  # 2 (name 太短, price 非正数)</code></pre>
+
+<h3>1.2 Field：字段约束与元数据</h3>
+<p><code>Field()</code> 用于为模型字段添加约束和元数据，包括长度限制、数值范围、正则匹配、描述和示例等：</p>
+
+<pre><code class="language-python">from pydantic import BaseModel, Field
+
+class User(BaseModel):
+    username: str = Field(
+        min_length=3,
+        max_length=20,
+        pattern=r"^[a-zA-Z0-9_]+$",
+        description="Alphanumeric username",
+        examples=["alice_2024"],
+    )
+    age: int = Field(ge=0, le=150, description="User age")
+    email: str = Field(pattern=r"^[\w.-]+@[\w.-]+\.\w+$")</code></pre>
+
+<h3>1.3 pydantic-settings：配置管理</h3>
+<p><code>pydantic-settings</code> 提供了 <code>BaseSettings</code>，专门用于管理应用配置。它继承自 <code>BaseModel</code>，额外支持从环境变量和 <code>.env</code> 文件自动加载值：</p>
+
+<pre><code class="language-python">from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        case_sensitive=False,
+    )
+
+    app_name: str = "my-app"
+    database_url: str = ""
+    secret_key: str = "dev-secret"
+
+# 自动从环境变量加载，无需手动 os.getenv()
+settings = Settings()</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/models/item.py</span>
+  展示了完整的 Pydantic 模型定义（ItemCreate、ItemUpdate、ItemResponse），包含 field_validator 和 model_validator；
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/config.py</span>
+  使用 pydantic-settings 的 BaseSettings 管理应用配置。
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>2. 模型设计模式</h2>
 <!-- ═══════════════════════════════════════════════════ -->
 
 <p>在实际项目中，同一个实体通常需要多个 Pydantic 模型来应对不同场景。最常见的模式是 <strong>Create / Update / Response 三模型分离</strong>：</p>
@@ -60,12 +129,12 @@ class UserCreate(BaseModel):
 
 <div class="callout callout-source">
   查看项目中的模型定义：
-  <a class="source-link" href="#">models/item.py</a>
-  <a class="source-link" href="#">models/user.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">models/item.py</span>
+  <span class="source-link" title="在 IDE 中打开此文件">models/user.py</span>
 </div>
 
 <!-- ═══════════════════════════════════════════════════ -->
-<h2>3.2 字段校验</h2>
+<h2>3. 字段校验</h2>
 <!-- ═══════════════════════════════════════════════════ -->
 
 <h3>Field 约束</h3>
@@ -138,7 +207,7 @@ class ItemCreate(BaseModel):
 </div>
 
 <!-- ═══════════════════════════════════════════════════ -->
-<h2>3.3 序列化控制</h2>
+<h2>4. 序列化控制</h2>
 <!-- ═══════════════════════════════════════════════════ -->
 
 <h3>model_dump()</h3>
@@ -180,29 +249,11 @@ item.model_dump()          # {'item_name': 'Widget'}
 item.model_dump(by_alias=True)  # {'itemName': 'Widget'}</code></pre>
 
 <!-- ═══════════════════════════════════════════════════ -->
-<h2>3.4 pydantic-settings 回顾</h2>
+<h2>5. pydantic-settings 回顾</h2>
 <!-- ═══════════════════════════════════════════════════ -->
 
-<p><code>pydantic-settings</code> 是 Pydantic 的扩展包，专门用于管理应用配置。它继承自 <code>BaseModel</code>，额外支持从环境变量和 <code>.env</code> 文件加载值：</p>
+<p>基础用法已在 <a href="#1-3-pydantic-settings-配置管理">1.3 节</a> 介绍。这里补充 BaseSettings 与 BaseModel 的关键区别：</p>
 
-<pre><code class="language-python">from pydantic_settings import BaseSettings, SettingsConfigDict
-
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",           # 从 .env 文件读取
-        case_sensitive=False,      # 环境变量不区分大小写
-        extra="ignore",            # 忽略未定义的变量
-    )
-
-    app_name: str = "learn-fastapi"
-    app_debug: bool = True
-    secret_key: str = "dev-secret-key"
-    database_url: str = ""
-
-# 自动从环境变量加载，无需手动 os.environ.get()
-settings = Settings()</code></pre>
-
-<h3>BaseSettings vs BaseModel</h3>
 <table>
   <thead>
     <tr><th>特性</th><th>BaseModel</th><th>BaseSettings</th></tr>
@@ -218,7 +269,7 @@ settings = Settings()</code></pre>
 
 <div class="callout callout-source">
   查看项目中的配置定义：
-  <a class="source-link" href="#">config.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">config.py</span>
 </div>
 
 <div class="callout callout-interview">
@@ -237,7 +288,7 @@ settings = Settings()</code></pre>
 </div>
 
 <!-- ═══════════════════════════════════════════════════ -->
-<h2>3.5 交互演示</h2>
+<h2>6. 交互演示</h2>
 <!-- ═══════════════════════════════════════════════════ -->
 
 <p>通过以下演示体验 Pydantic 校验的实际效果。观察 422 响应中 <code>detail</code> 数组的结构——这是 FastAPI 自动生成的校验错误报告。</p>
@@ -257,7 +308,7 @@ settings = Settings()</code></pre>
   "price": 9.99,
   "tags": ["tool", "demo"]
 }</textarea>
-    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-valid'), panelId: 'demo-valid'})">Send Request</button>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-valid'), panelId: 'demo-valid'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -265,7 +316,7 @@ settings = Settings()</code></pre>
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to see the response</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
     </div>
   </div>
 </div>
@@ -283,7 +334,7 @@ settings = Settings()</code></pre>
   "name": "",
   "price": -5
 }</textarea>
-    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-field'), panelId: 'demo-invalid-field'})">Send Request</button>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-field'), panelId: 'demo-invalid-field'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -291,7 +342,7 @@ settings = Settings()</code></pre>
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to see the 422 validation error</pre>
+      <pre class="demo-response-body">点击"发送请求"查看 422 校验错误</pre>
     </div>
   </div>
 </div>
@@ -310,7 +361,7 @@ settings = Settings()</code></pre>
   "description": "A widget whose name starts with a number",
   "price": 5.0
 }</textarea>
-    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-name'), panelId: 'demo-invalid-name'})">Send Request</button>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-name'), panelId: 'demo-invalid-name'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -318,7 +369,7 @@ settings = Settings()</code></pre>
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to trigger the field_validator</pre>
+      <pre class="demo-response-body">点击"发送请求"触发 field_validator</pre>
     </div>
   </div>
 </div>
@@ -337,7 +388,7 @@ settings = Settings()</code></pre>
   "description": "Short",
   "price": 12.5
 }</textarea>
-    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-model'), panelId: 'demo-invalid-model'})">Send Request</button>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-model'), panelId: 'demo-invalid-model'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -345,7 +396,7 @@ settings = Settings()</code></pre>
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to trigger the model_validator</pre>
+      <pre class="demo-response-body">点击"发送请求"触发 model_validator</pre>
     </div>
   </div>
 </div>
@@ -357,6 +408,18 @@ settings = Settings()</code></pre>
 </div>
 
 <div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>Pydantic 的 BaseModel 和 dataclass 有什么区别？</summary>
+    <div class="answer">
+      <p>BaseModel 提供自动数据验证、类型强制转换、JSON 序列化和错误信息。dataclass 是标准库的轻量数据容器，不做验证。FastAPI 使用 Pydantic 模型做请求/响应验证。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>pydantic-settings 的 BaseSettings 如何加载配置？</summary>
+    <div class="answer">
+      <p>按优先级从高到低：构造函数显式传参 → 环境变量 → .env 文件 → 字段默认值。</p>
+    </div>
+  </details>
   <details class="interview-qa">
     <summary>FastAPI 的 422 响应 detail 结构是怎样的？</summary>
     <div class="answer">

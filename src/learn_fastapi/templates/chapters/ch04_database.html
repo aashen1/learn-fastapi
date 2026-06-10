@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}CH5. 数据库集成 - Learn FastAPI{% endblock %}
+{% block title %}Ch4. 数据库集成 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH5. 数据库集成</h1>
+<h1>数据库集成</h1>
 <p>从内存中的假数据到真正的数据库持久化 —— 这是后端开发的核心一步。</p>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -49,8 +49,8 @@ class ItemModel(Base):
     price: Mapped[float] = mapped_column(Float, nullable=False)</code></pre>
 
 <div class="callout callout-source">
-  ORM 模型定义：<a class="source-link" href="/static/../src/learn_fastapi/db/models.py">db/models.py</a>
-  <br>声明式基类：<a class="source-link" href="/static/../src/learn_fastapi/db/base.py">db/base.py</a>
+  ORM 模型定义：<span class="source-link" title="在 IDE 中打开此文件">db/models.py</span>
+  <br>声明式基类：<span class="source-link" title="在 IDE 中打开此文件">db/base.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -80,7 +80,7 @@ session_factory = async_sessionmaker(engine, expire_on_commit=False)</code></pre
 
 <h3>FastAPI 依赖：get_db()</h3>
 <p>
-  <code>get_db()</code> 是一个异步生成器，作为 FastAPI 的依赖注入使用。每个请求获得独立的数据库会话，
+  <code>get_db()</code> 是一个异步生成器，作为 FastAPI 提供的一种机制来管理数据库会话。每个请求获得独立的数据库会话，
   请求成功自动 commit，异常自动 rollback：
 </p>
 
@@ -93,8 +93,12 @@ session_factory = async_sessionmaker(engine, expire_on_commit=False)</code></pre
             await session.rollback()
             raise</code></pre>
 
+<div class="callout callout-info">
+  <code>get_db()</code> 使用了 FastAPI 的依赖注入（Dependency Injection）机制——通过 <code>Depends()</code> 声明依赖，框架自动调用函数并注入结果。我们将在下一章详细讲解依赖注入的原理。
+</div>
+
 <div class="callout callout-source">
-  引擎与会话管理：<a class="source-link" href="/static/../src/learn_fastapi/db/engine.py">db/engine.py</a>
+  引擎与会话管理：<span class="source-link" title="在 IDE 中打开此文件">db/engine.py</span>
 </div>
 
 <h3>Model vs Schema —— 不要混淆！</h3>
@@ -179,9 +183,9 @@ for field, value in update_data.items():
     setattr(db_item, field, value)</code></pre>
 
 <div class="callout callout-source">
-  CRUD 操作封装：<a class="source-link" href="/static/../src/learn_fastapi/crud/items.py">crud/items.py</a>
-  <br>用户模型 ORM：<a class="source-link" href="/static/../src/learn_fastapi/db/user_model.py">db/user_model.py</a>
-  <br>路由层：<a class="source-link" href="/static/../src/learn_fastapi/routers/items.py">routers/items.py</a>
+  CRUD 操作封装：<span class="source-link" title="在 IDE 中打开此文件">crud/items.py</span>
+  <br>用户模型 ORM：<span class="source-link" title="在 IDE 中打开此文件">db/user_model.py</span>
+  <br>路由层：<span class="source-link" title="在 IDE 中打开此文件">routers/items.py</span>
 </div>
 
 <!-- ──────────────────────────────────────────────────────── -->
@@ -206,11 +210,11 @@ for field, value in update_data.items():
   "price": 9.99
 }</textarea>
     <button onclick="apiCall('POST', '/items/', { body: readJsonBody('create-body'), panelId: 'demo-create' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -229,11 +233,11 @@ for field, value in update_data.items():
       <span class="demo-request-url">/items/?skip=0&limit=10</span>
     </div>
     <button onclick="apiCall('GET', '/items/?skip=0&limit=10', { panelId: 'demo-list' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -257,11 +261,11 @@ for field, value in update_data.items():
   "price": 19.99
 }</textarea>
     <button onclick="apiCall('PUT', '/items/1', { body: readJsonBody('update-body'), panelId: 'demo-update' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>
@@ -280,11 +284,11 @@ for field, value in update_data.items():
       <span class="demo-request-url">/items/1</span>
     </div>
     <button onclick="apiCall('DELETE', '/items/1', { panelId: 'demo-delete' })">
-      Send Request
+      发送请求
     </button>
     <div class="demo-response">
       <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
-      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
       <details class="demo-response-headers">
         <summary>Response Headers</summary>
         <pre class="demo-response-headers-content"></pre>

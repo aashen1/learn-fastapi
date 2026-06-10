@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 
-{% block title %}Learn FastAPI - Interactive Tutorial{% endblock %}
+{% block title %}Learn FastAPI — 交互式教程{% endblock %}
 
 {% block content %}
 <div class="hero">
   <h1>Learn FastAPI</h1>
-  <p>通过浏览器交互式学习 FastAPI —— 这个网站本身就是教程，教你读懂它的源代码。</p>
+  <p>从零开始，通过浏览器交互式学习 FastAPI。本教程面向有基本 Python 知识的新手，学完后可以在简历上写"熟悉 FastAPI"。</p>
 </div>
 
 <div class="quick-start">
   <hgroup>
-    <h2>Quick Start</h2>
+    <h2>快速开始</h2>
     <p>三步启动，开始学习</p>
   </hgroup>
   <ol>
@@ -20,18 +20,19 @@
   </ol>
 </div>
 
-<h2>Chapters</h2>
+<h2>章节目录</h2>
 
 <div class="chapter-grid">
   {% for ch in chapters %}
   <a href="/tutorial/{{ ch.id }}" class="chapter-card">
     <h3>{{ ch.id | upper }}. {{ ch.title }}</h3>
     <p>
-      {% if ch.id == "ch1" %}类型注解、装饰器、async/await、Pydantic 入门
+      {% if ch.id == "ch0" %}HTTP/REST/JSON 基础、API 概念、项目全景图
+      {% elif ch.id == "ch1" %}类型注解、装饰器、async/await
       {% elif ch.id == "ch2" %}路由、路径参数、查询参数、请求体、响应模型
       {% elif ch.id == "ch3" %}BaseModel、Field 校验、Create/Update/Response 分离
-      {% elif ch.id == "ch4" %}Depends()、数据库会话注入、分页参数、认证用户注入
-      {% elif ch.id == "ch5" %}SQLAlchemy 2.0 异步 ORM、Model vs Schema、CRUD
+      {% elif ch.id == "ch4" %}SQLAlchemy 2.0 异步 ORM、Model vs Schema、CRUD
+      {% elif ch.id == "ch5" %}Depends()、数据库会话注入、分页参数、认证用户注入
       {% elif ch.id == "ch6" %}JWT 原理、OAuth2 Password Flow、密码哈希
       {% elif ch.id == "ch7" %}中间件洋葱模型、CORS、全局异常处理
       {% elif ch.id == "ch8" %}TestClient、依赖覆盖、测试隔离

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}CH4. 依赖注入 - Learn FastAPI{% endblock %}
+{% block title %}Ch5. 依赖注入 — Learn FastAPI{% endblock %}
 
 {% block content %}
-<h1>CH4. 依赖注入 (Dependency Injection)</h1>
+<h1>依赖注入</h1>
+<p>在上一章中，我们已经使用了 get_db() 来获取数据库会话，但当时只是简单介绍。现在让我们深入理解依赖注入——FastAPI 最强大的特性之一。</p>
 <p>依赖注入（DI）是 FastAPI 最强大的特性之一。它让你以声明式的方式复用逻辑——数据库会话、分页参数、认证用户——而无需在每个路由中重复编写。</p>
 
 <!-- ═══════════════════════════════════════════════════ -->
@@ -128,9 +129,9 @@ async def read_current_user(current_user: UserResponse = Depends(get_current_use
 
 <div class="callout callout-source">
   查看项目中的依赖定义：
-  <a class="source-link" href="#">dependencies.py</a>
-  <a class="source-link" href="#">auth/dependencies.py</a>
-  <a class="source-link" href="#">db/engine.py</a>
+  <span class="source-link" title="在 IDE 中打开此文件">dependencies.py</span>
+  <span class="source-link" title="在 IDE 中打开此文件">auth/dependencies.py</span>
+  <span class="source-link" title="在 IDE 中打开此文件">db/engine.py</span>
 </div>
 
 <!-- ═══════════════════════════════════════════════════ -->
@@ -216,7 +217,7 @@ async def list_items(pagination: PaginationParams = Depends()):
       <span class="demo-request-url">/items/</span>
     </div>
     <p>不传 <code>skip</code> 和 <code>limit</code>，PaginationParams 使用默认值 skip=0, limit=100。</p>
-    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-no-pagination'})">Send Request</button>
+    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-no-pagination'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -224,7 +225,7 @@ async def list_items(pagination: PaginationParams = Depends()):
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to see the response</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
     </div>
   </div>
 </div>
@@ -239,7 +240,7 @@ async def list_items(pagination: PaginationParams = Depends()):
       <span class="demo-request-url">/items/?skip=0&amp;limit=2</span>
     </div>
     <p>传入 <code>skip=0</code> 和 <code>limit=2</code>，PaginationParams 从查询参数中获取值。观察返回的列表长度。</p>
-    <button onclick="apiCall('GET', '/items/?skip=0&limit=2', {panelId: 'demo-pagination'})">Send Request</button>
+    <button onclick="apiCall('GET', '/items/?skip=0&limit=2', {panelId: 'demo-pagination'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -247,7 +248,7 @@ async def list_items(pagination: PaginationParams = Depends()):
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" to see the paginated response</pre>
+      <pre class="demo-response-body">点击"发送请求"查看响应</pre>
     </div>
   </div>
 </div>
@@ -262,7 +263,7 @@ async def list_items(pagination: PaginationParams = Depends()):
       <span class="demo-request-url">/items/</span>
     </div>
     <p>发送请求后，展开下方的 <strong>Headers</strong> 查看 <code>X-Process-Time</code> 响应头。这是 TimingMiddleware 添加的，记录了服务器处理该请求的耗时（毫秒）。</p>
-    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-timing'})">Send Request</button>
+    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-timing'})">发送请求</button>
     <div class="demo-response">
       <div class="demo-response-label">Response</div>
       <span class="demo-response-status">---</span>
@@ -270,7 +271,7 @@ async def list_items(pagination: PaginationParams = Depends()):
         <summary>Headers</summary>
         <pre class="demo-response-headers-content"></pre>
       </details>
-      <pre class="demo-response-body">Click "Send Request" and check the Headers section</pre>
+      <pre class="demo-response-body">点击"发送请求"并查看 Headers 区域</pre>
     </div>
   </div>
 </div>
