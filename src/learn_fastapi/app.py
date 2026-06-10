@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from learn_fastapi.config import get_settings
 from learn_fastapi.core import configure_logging, get_logger
@@ -13,6 +14,8 @@ from learn_fastapi.db.base import Base
 from learn_fastapi.db.engine import get_engine
 from learn_fastapi.db.models import ItemModel  # noqa: F401 ensure table is registered
 from learn_fastapi.db.user_model import UserModel  # noqa: F401 ensure table is registered
+from learn_fastapi.exceptions import register_exception_handlers
+from learn_fastapi.middleware import TimingMiddleware
 from learn_fastapi.routers import items_router
 from learn_fastapi.routers.auth import router as auth_router
 
@@ -42,6 +45,19 @@ def create_app() -> FastAPI:
         version=settings.app_version,
         lifespan=lifespan,
     )
+
+    # Middleware (order matters: added first = outermost layer)
+    app.add_middleware(TimingMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],  # Restrict in production
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Exception handlers
+    register_exception_handlers(app)
 
     # Health check
     @app.get("/health", tags=["health"])
