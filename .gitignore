@@ -229,3 +229,4 @@ __marimo__/
 .trashbin/
 data/
 plgd/
+*.db
