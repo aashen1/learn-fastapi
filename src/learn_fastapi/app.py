@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from learn_fastapi.config import get_settings
 from learn_fastapi.core import configure_logging, get_logger
@@ -20,6 +22,7 @@ from learn_fastapi.routers import items_router
 from learn_fastapi.routers.auth import router as auth_router
 from learn_fastapi.routers.upload import router as upload_router
 from learn_fastapi.routers.ws import router as ws_router
+from learn_fastapi.tutorial.router import router as tutorial_router
 
 
 @asynccontextmanager
@@ -71,6 +74,13 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(upload_router)
     app.include_router(ws_router)
+
+    # Tutorial pages (must be after API routers so /docs, /redoc still work)
+    app.include_router(tutorial_router)
+
+    # Static files for tutorial CSS/JS
+    static_dir = Path(__file__).resolve().parent / "static"
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     return app
 

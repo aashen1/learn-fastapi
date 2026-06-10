@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}CH6. 认证与授权 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH6. 认证与授权</h1>
+<p>谁能访问？能做什么？—— 这是每个生产级 API 必须回答的问题。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>1. 认证 vs 授权</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<p>这两个概念经常被混淆，但它们是不同的安全关注点：</p>
+
+<table>
+  <thead>
+    <tr><th></th><th>认证（Authentication）</th><th>授权（Authorization）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>问题</strong></td><td>你是谁？</td><td>你能做什么？</td></tr>
+    <tr><td><strong>举例</strong></td><td>用户名 + 密码登录</td><td>管理员才能删除用户</td></tr>
+    <tr><td><strong>HTTP 状态码</strong></td><td>401 Unauthorized</td><td>403 Forbidden</td></tr>
+    <tr><td><strong>顺序</strong></td><td>先认证</td><td>后授权</td></tr>
+  </tbody>
+</table>
+
+<pre><code class="language-python"># 认证：验证身份（"你是谁？"）
+user = await authenticate_user(db, username, password)
+if user is None:
+    raise HTTPException(status_code=401, detail="Incorrect credentials")
+
+# 授权：检查权限（"你能做什么？"）
+if not user.is_admin:
+    raise HTTPException(status_code=403, detail="Admin access required")</code></pre>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>2. JWT 原理</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>JWT 结构：Header.Payload.Signature</h3>
+<p>
+  JWT（JSON Web Token）是一个紧凑的、自包含的令牌，由三部分用 <code>.</code> 连接而成：
+</p>
+
+<pre><code class="language-text">eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0dXNlciIsImV4cCI6MTcwMDAwMDAwMH0.abcdef123456
+│                    │                                          │
+│  Header            │  Payload                                  │  Signature
+│  (算法+类型)        │  (数据声明)                                │  (签名验证)</code></pre>
+
+<p>三部分详解：</p>
+<ul>
+  <li><strong>Header</strong>：<code>{"alg": "HS256", "typ": "JWT"}</code>，指定签名算法</li>
+  <li><strong>Payload</strong>：数据声明，如 <code>{"sub": "testuser", "exp": 1700000000}</code></li>
+  <li><strong>Signature</strong>：用密钥对前两部分签名，防止篡改</li>
+</ul>
+
+<h3>Access Token vs Refresh Token</h3>
+<table>
+  <thead>
+    <tr><th></th><th>Access Token</th><th>Refresh Token</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>有效期</strong></td><td>短（15~30 分钟）</td><td>长（7~30 天）</td></tr>
+    <tr><td><strong>用途</strong></td><td>访问受保护资源</td><td>换取新的 Access Token</td></tr>
+    <tr><td><strong>泄露风险</strong></td><td>低（短期有效）</td><td>高（需安全存储）</td></tr>
+  </tbody>
+</table>
+<p>本项目仅实现 Access Token，生产环境建议同时实现 Refresh Token 机制。</p>
+
+<h3>无状态认证的优缺点</h3>
+<ul>
+  <li><strong>优点</strong>：服务器不需要存储 session，天然支持水平扩展</li>
+  <li><strong>缺点</strong>：Token 签发后无法主动撤销（除非引入黑名单），Token 体积比 session ID 大</li>
+</ul>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>3. OAuth2 Password Flow</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>FastAPI 的 OAuth2PasswordBearer</h3>
+<p>
+  FastAPI 内置了 <code>OAuth2PasswordBearer</code>，它不是真正的 OAuth2 服务器实现，
+  而是一个<strong>依赖</strong>，负责从请求头中提取 Bearer Token：
+</p>
+
+<pre><code class="language-python">from fastapi.security import OAuth2PasswordBearer
+
+# 声明 token 获取地址（用于 Swagger UI 的 "Authorize" 按钮）
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+
+@router.get("/me")
+async def read_me(token: str = Depends(oauth2_scheme)):
+    # token 就是请求头 Authorization: Bearer &lt;token&gt; 中的 &lt;token&gt;
+    payload = decode_access_token(token)
+    ...</code></pre>
+
+<h3>Token 获取与验证流程</h3>
+
+<pre><code class="language-text">┌──────────┐    POST /auth/token         ┌──────────┐
+│  Client  │ ──────────────────────────► │  Server  │
+│          │   {username, password}      │          │
+│          │                             │  验证密码  │
+│          │ ◄────────────────────────── │  签发 JWT │
+│          │   {access_token, token_type}│          │
+│          │                             │          │
+│          │    GET /auth/me             │          │
+│          │ ──────────────────────────► │          │
+│          │   Authorization: Bearer JWT │  验证 JWT │
+│          │                             │  查询用户  │
+│          │ ◄────────────────────────── │          │
+│          │   {id, username}            │          │
+└──────────┘                             └──────────┘</code></pre>
+
+<div class="callout callout-source">
+  JWT 创建与验证：<a class="source-link" href="/static/../src/learn_fastapi/auth/jwt.py">auth/jwt.py</a>
+  <br>认证依赖注入：<a class="source-link" href="/static/../src/learn_fastapi/auth/dependencies.py">auth/dependencies.py</a>
+  <br>认证路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/auth.py">routers/auth.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>4. 密码安全</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>永远不要明文存储密码！</h3>
+<p>
+  密码必须经过<strong>哈希</strong>后存储。哈希是单向的 —— 无法从哈希值反推出原始密码。
+  本项目使用 <code>bcrypt</code> 算法：
+</p>
+
+<pre><code class="language-python">import bcrypt
+
+# 注册时：哈希密码
+def hash_password(password: str) -> str:
+    password_bytes = password.encode("utf-8")
+    salt = bcrypt.gensalt()           # 每次生成不同的盐
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode("utf-8")
+
+# 登录时：验证密码
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(
+        plain_password.encode("utf-8"),
+        hashed_password.encode("utf-8"),
+    )</code></pre>
+
+<h3>为什么用 bcrypt？</h3>
+<ul>
+  <li><strong>自带盐（salt）</strong>：相同密码的哈希值不同，防止彩虹表攻击</li>
+  <li><strong>慢算法</strong>：故意设计为计算缓慢，暴力破解成本极高</li>
+  <li><strong>自适应</strong>：可通过 <code>gensalt(rounds=12)</code> 调整计算轮数，适应硬件发展</li>
+</ul>
+
+<div class="callout callout-source">
+  密码哈希与验证：<a class="source-link" href="/static/../src/learn_fastapi/auth/password.py">auth/password.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>动手试试：完整认证流程</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<p>按顺序操作：注册 &rarr; 登录获取 Token &rarr; 用 Token 访问受保护接口 &rarr; 无效 Token 被拒绝。</p>
+
+<p>当前认证状态：<strong class="auth-status">Not logged in</strong></p>
+
+<!-- Demo 1: Register -->
+<div class="demo-panel" id="demo-register">
+  <div class="demo-panel-header">Demo 1: 注册新用户</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/auth/register</span>
+    </div>
+    <div class="demo-request-label">Body (JSON)</div>
+    <textarea class="demo-body-editor" id="register-body">{
+  "username": "testuser",
+  "password": "testpass123"
+}</textarea>
+    <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('register-body'), panelId: 'demo-register' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: Login (FormData) -->
+<div class="demo-panel" id="demo-login">
+  <div class="demo-panel-header">Demo 2: 登录获取 JWT Token</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/auth/token</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      此端点接受 JSON 格式的请求体（与注册相同）。登录成功后，Token 会自动存储到浏览器 sessionStorage。
+    </p>
+    <div class="demo-request-label">Body (JSON)</div>
+    <textarea class="demo-body-editor" id="login-body">{
+  "username": "testuser",
+  "password": "testpass123"
+}</textarea>
+    <button onclick="apiCall('POST', '/auth/token', { body: readJsonBody('login-body'), panelId: 'demo-login' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 3: Get current user (with token) -->
+<div class="demo-panel" id="demo-me">
+  <div class="demo-panel-header">Demo 3: 用 Token 获取当前用户</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/auth/me</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      此请求会自动携带上一步登录获得的 Token（通过 <code>Authorization: Bearer &lt;token&gt;</code> 请求头）。
+    </p>
+    <button onclick="apiCall('GET', '/auth/me', { auth: true, panelId: 'demo-me' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 4: Invalid token -->
+<div class="demo-panel" id="demo-me-invalid">
+  <div class="demo-panel-header">Demo 4: 无效 Token → 401</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/auth/me</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      此请求使用一个伪造的 Token，服务器将返回 401 Unauthorized。
+    </p>
+    <button onclick="apiCall('GET', '/auth/me', { auth: false, headers: { 'Authorization': 'Bearer invalid.token.here' }, panelId: 'demo-me-invalid' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  打开 DevTools &rarr; Network 标签页，重点观察：
+  <ul>
+    <li><strong>Demo 3</strong>：请求头中有 <code>Authorization: Bearer eyJ...</code>，这就是 JWT 的传输方式</li>
+    <li><strong>Demo 2</strong>：响应体中的 <code>access_token</code> 是一段很长的字符串，复制它到 <a href="https://jwt.io" target="_blank">jwt.io</a> 解码，可以看到 Header 和 Payload（Base64 编码，非加密！）</li>
+    <li><strong>Demo 4</strong>：响应 401，响应头中有 <code>WWW-Authenticate: Bearer</code></li>
+  </ul>
+  <strong>重要</strong>：JWT 的 Payload 是 Base64 编码，不是加密！任何人都能解码。所以永远不要在 Payload 中放敏感信息（如密码）。
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>面试要点</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>JWT 和 Session 认证有什么区别？</summary>
+  <div class="answer">
+    <p><strong>Session 认证</strong>：服务器存储会话状态（内存/Redis），客户端只持有 session ID（Cookie）。服务器可随时撤销会话。</p>
+    <p><strong>JWT 认证</strong>：服务器不存储状态，Token 自包含用户信息。无法主动撤销（除非引入黑名单），但天然支持分布式。</p>
+    <p><strong>选择建议</strong>：微服务/分布式架构用 JWT，单体应用/需要即时撤销用 Session。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>为什么密码要用 bcrypt 而不是 MD5/SHA256？</summary>
+  <div class="answer">
+    <p>MD5/SHA256 是<strong>快速哈希</strong>，设计目标是"快" —— 这恰恰是密码存储的反面。攻击者可以每秒尝试数十亿次。</p>
+    <p>bcrypt 是<strong>慢哈希</strong>，设计目标是"故意慢"：</p>
+    <ul>
+      <li>自带盐（salt），防止彩虹表攻击</li>
+      <li>计算成本可调（<code>rounds</code> 参数），适应硬件发展</li>
+      <li>GPU/ASIC 不友好，比 SHA 系列更抗暴力破解</li>
+    </ul>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>JWT 如何防止被篡改？能否被伪造？</summary>
+  <div class="answer">
+    <p>JWT 的第三部分 Signature 是用密钥（<code>SECRET_KEY</code>）对 Header + Payload 签名的。任何对 Header 或 Payload 的篡改都会导致签名验证失败。</p>
+    <p><strong>无法伪造的前提</strong>：密钥足够安全。如果密钥泄露，攻击者可以签发任意 Token。</p>
+    <p><strong>最佳实践</strong>：</p>
+    <ul>
+      <li>密钥至少 32 字节随机字符串，从环境变量读取</li>
+      <li>不同环境（开发/生产）使用不同密钥</li>
+      <li>定期轮换密钥</li>
+    </ul>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>OAuth2 Password Flow 适合什么场景？有什么安全注意事项？</summary>
+  <div class="answer">
+    <p><strong>适用场景</strong>：第一方应用（你自己开发的前端 + 后端），用户直接在你的应用中输入用户名密码。</p>
+    <p><strong>不适用</strong>：第三方应用（应该用 Authorization Code Flow），让用户在第三方应用中输入密码是不安全的。</p>
+    <p><strong>安全注意事项</strong>：</p>
+    <ul>
+      <li>必须使用 HTTPS，否则 Token 可被中间人截获</li>
+      <li>Access Token 有效期要短（15~30 分钟）</li>
+      <li>前端不要把 Token 存在 localStorage（XSS 可窃取），推荐 HttpOnly Cookie</li>
+      <li>本项目用 sessionStorage 演示，生产环境请用 HttpOnly Cookie + CSRF 保护</li>
+    </ul>
+  </div>
+</details>
+
+{% endblock %}

@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}CH3. Pydantic 深入 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH3. Pydantic 深入</h1>
+<p>Pydantic 是 FastAPI 的数据校验和序列化引擎。本章深入模型设计模式、字段校验、序列化控制，以及 pydantic-settings 的回顾。</p>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>3.1 模型设计模式</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p>在实际项目中，同一个实体通常需要多个 Pydantic 模型来应对不同场景。最常见的模式是 <strong>Create / Update / Response 三模型分离</strong>：</p>
+
+<pre><code class="language-python"># ItemCreate — 创建时使用，所有必填字段都要提供
+class ItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = None
+    price: float = Field(gt=0)
+    tags: list[str] = Field(default_factory=list)
+
+# ItemUpdate — 更新时使用，所有字段可选（部分更新）
+class ItemUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    price: float | None = None
+    tags: list[str] | None = None
+
+# ItemResponse — 响应时使用，包含 id 等服务端生成的字段
+class ItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # 支持 ORM 对象
+    id: int
+    name: str
+    description: str | None
+    price: float</code></pre>
+
+<h3>为什么需要分离？</h3>
+<ul>
+  <li><strong>ItemCreate</strong>：客户端提交时必须提供 name 和 price，但不需要（也不应该）提供 id</li>
+  <li><strong>ItemUpdate</strong>：部分更新（PATCH），只传需要修改的字段，未传的字段保持不变</li>
+  <li><strong>ItemResponse</strong>：返回给客户端的数据，包含 id 等服务端字段，且永远不暴露内部实现细节</li>
+</ul>
+
+<h3>ConfigDict 常用配置</h3>
+<pre><code class="language-python">model_config = ConfigDict(
+    str_strip_whitespace=True,   # 自动去除字符串首尾空白
+    from_attributes=True,        # 允许从 ORM 对象构造（原 orm_mode）
+    populate_by_name=True,       # 允许通过字段名（而非 alias）赋值
+)</code></pre>
+
+<h3>嵌套模型</h3>
+<p>模型可以嵌套组合，Pydantic 会递归校验整个结构：</p>
+<pre><code class="language-python">class Address(BaseModel):
+    city: str
+    street: str
+
+class UserCreate(BaseModel):
+    username: str
+    address: Address  # 嵌套模型，自动递归校验</code></pre>
+
+<div class="callout callout-source">
+  查看项目中的模型定义：
+  <a class="source-link" href="#">models/item.py</a>
+  <a class="source-link" href="#">models/user.py</a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>3.2 字段校验</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<h3>Field 约束</h3>
+<p><code>Field()</code> 提供了丰富的内置约束，无需手写校验逻辑：</p>
+
+<table>
+  <thead>
+    <tr><th>参数</th><th>适用类型</th><th>含义</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>min_length</code></td><td>str</td><td>最小长度</td></tr>
+    <tr><td><code>max_length</code></td><td>str</td><td>最大长度</td></tr>
+    <tr><td><code>ge</code> / <code>gt</code></td><td>int, float</td><td>大于等于 / 大于</td></tr>
+    <tr><td><code>le</code> / <code>lt</code></td><td>int, float</td><td>小于等于 / 小于</td></tr>
+    <tr><td><code>pattern</code></td><td>str</td><td>正则匹配</td></tr>
+    <tr><td><code>default</code></td><td>任意</td><td>默认值</td></tr>
+  </tbody>
+</table>
+
+<pre><code class="language-python">name: str = Field(min_length=1, max_length=100)
+price: float = Field(gt=0, description="Price must be positive")
+email: str = Field(pattern=r'^[\w.-]+@[\w.-]+\.\w+$')</code></pre>
+
+<h3>@field_validator — 字段级自定义校验</h3>
+<p>当内置约束不够用时，用 <code>@field_validator</code> 编写自定义逻辑：</p>
+
+<pre><code class="language-python">from pydantic import field_validator
+import re
+
+class ItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def name_must_start_with_letter(cls, v: str) -> str:
+        """名称必须以字母开头。"""
+        if not re.match(r"^[a-zA-Z]", v):
+            raise ValueError("Name must start with a letter")
+        return v</code></pre>
+
+<p><code>@field_validator</code> 在 Field 约束之后执行。如果 Field 约束已失败（如 min_length 不满足），field_validator 不会被调用。</p>
+
+<h3>@model_validator — 模型级跨字段校验</h3>
+<p>当校验逻辑涉及多个字段之间的关系时，使用 <code>@model_validator</code>：</p>
+
+<pre><code class="language-python">from pydantic import model_validator
+
+class ItemCreate(BaseModel):
+    name: str
+    description: str | None = None
+
+    @model_validator(mode="after")
+    def description_longer_than_name(self) -> "ItemCreate":
+        """如果 description 存在，它必须比 name 长。"""
+        if self.description is not None and len(self.description) <= len(self.name):
+            raise ValueError("Description must be longer than name")
+        return self</code></pre>
+
+<p><code>mode="after"</code> 表示在所有字段校验完成后执行，此时 <code>self</code> 已是一个完整实例。<code>mode="before"</code> 则在字段校验前执行，接收原始 dict。</p>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>field_validator 和 model_validator 的区别是什么？</summary>
+    <div class="answer">
+      <p><strong>field_validator</strong> 针对单个字段，在字段解析完成后触发，适合该字段自身的格式/范围校验。</p>
+      <p><strong>model_validator</strong> 针对整个模型，可以访问所有已解析字段的值，适合跨字段逻辑校验（如 "结束日期必须晚于开始日期"）。</p>
+      <p>执行顺序：Field 约束 → field_validator → model_validator(mode="after")。</p>
+    </div>
+  </details>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>3.3 序列化控制</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<h3>model_dump()</h3>
+<p>将模型实例转为字典，支持精细控制输出：</p>
+
+<pre><code class="language-python">item = ItemResponse(id=1, name="Widget", description=None, price=9.99)
+
+# 基本用法
+item.model_dump()
+# {'id': 1, 'name': 'Widget', 'description': None, 'price': 9.99}
+
+# 排除 None 值
+item.model_dump(exclude_none=True)
+# {'id': 1, 'name': 'Widget', 'price': 9.99}
+
+# 只包含指定字段
+item.model_dump(include={"name", "price"})
+# {'name': 'Widget', 'price': 9.99}
+
+# 排除指定字段
+item.model_dump(exclude={"id"})
+# {'name': 'Widget', 'description': None, 'price': 9.99}</code></pre>
+
+<h3>alias — 字段别名</h3>
+<p>当 API 的 JSON 字段名与 Python 属性名不同时（如驼峰 vs 蛇形），使用 alias：</p>
+
+<pre><code class="language-python">class ItemCreate(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    item_name: str = Field(alias="itemName")  # JSON 中是 itemName
+
+# 从 JSON 构造时用 alias
+ItemCreate(itemName="Widget")  # OK
+# 也可以用 Python 属性名（因为 populate_by_name=True）
+ItemCreate(item_name="Widget")  # OK
+
+# model_dump 默认用 Python 属性名
+item.model_dump()          # {'item_name': 'Widget'}
+item.model_dump(by_alias=True)  # {'itemName': 'Widget'}</code></pre>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>3.4 pydantic-settings 回顾</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p><code>pydantic-settings</code> 是 Pydantic 的扩展包，专门用于管理应用配置。它继承自 <code>BaseModel</code>，额外支持从环境变量和 <code>.env</code> 文件加载值：</p>
+
+<pre><code class="language-python">from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",           # 从 .env 文件读取
+        case_sensitive=False,      # 环境变量不区分大小写
+        extra="ignore",            # 忽略未定义的变量
+    )
+
+    app_name: str = "learn-fastapi"
+    app_debug: bool = True
+    secret_key: str = "dev-secret-key"
+    database_url: str = ""
+
+# 自动从环境变量加载，无需手动 os.environ.get()
+settings = Settings()</code></pre>
+
+<h3>BaseSettings vs BaseModel</h3>
+<table>
+  <thead>
+    <tr><th>特性</th><th>BaseModel</th><th>BaseSettings</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>数据来源</td><td>构造参数</td><td>环境变量 + .env + 构造参数</td></tr>
+    <tr><td>校验</td><td>完全支持</td><td>完全支持（继承自 BaseModel）</td></tr>
+    <tr><td>类型转换</td><td>完全支持</td><td>完全支持（如 <code>"true"</code> → <code>True</code>）</td></tr>
+    <tr><td>适用场景</td><td>API 请求/响应</td><td>应用配置、密钥管理</td></tr>
+    <tr><td>缓存</td><td>无内置</td><td>通常配合 <code>@lru_cache</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-source">
+  查看项目中的配置定义：
+  <a class="source-link" href="#">config.py</a>
+</div>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>为什么 Settings 要用 @lru_cache 缓存？</summary>
+    <div class="answer">
+      <p>因为 <code>Settings()</code> 每次调用都会重新解析环境变量和 .env 文件，开销不小。使用 <code>@lru_cache</code> 确保整个应用生命周期内只创建一个实例，既节省性能又保证配置一致性。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>BaseSettings 的值优先级是什么？</summary>
+    <div class="answer">
+      <p>优先级从高到低：构造参数 > 环境变量 > .env 文件 > 字段默认值。这意味着环境变量可以覆盖 .env 文件中的值，而代码中显式传参又可以覆盖环境变量。</p>
+    </div>
+  </details>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>3.5 交互演示</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p>通过以下演示体验 Pydantic 校验的实际效果。观察 422 响应中 <code>detail</code> 数组的结构——这是 FastAPI 自动生成的校验错误报告。</p>
+
+<!-- Demo 1: Valid -->
+<div class="demo-panel" id="demo-valid">
+  <div class="demo-panel-header">Demo 1: 合法数据 — 创建成功</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <textarea class="demo-body-editor" id="body-valid">{
+  "name": "Widget",
+  "description": "A useful widget for testing",
+  "price": 9.99,
+  "tags": ["tool", "demo"]
+}</textarea>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-valid'), panelId: 'demo-valid'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to see the response</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: Invalid field constraints -->
+<div class="demo-panel" id="demo-invalid-field">
+  <div class="demo-panel-header">Demo 2: 字段约束违反 — 空 name + 负 price</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <textarea class="demo-body-editor" id="body-invalid-field">{
+  "name": "",
+  "price": -5
+}</textarea>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-field'), panelId: 'demo-invalid-field'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to see the 422 validation error</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 3: Custom field_validator -->
+<div class="demo-panel" id="demo-invalid-name">
+  <div class="demo-panel-header">Demo 3: 自定义 field_validator — name 以数字开头</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <textarea class="demo-body-editor" id="body-invalid-name">{
+  "name": "123Widget",
+  "description": "A widget whose name starts with a number",
+  "price": 5.0
+}</textarea>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-name'), panelId: 'demo-invalid-name'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to trigger the field_validator</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 4: Custom model_validator -->
+<div class="demo-panel" id="demo-invalid-model">
+  <div class="demo-panel-header">Demo 4: 自定义 model_validator — description 短于 name</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <textarea class="demo-body-editor" id="body-invalid-model">{
+  "name": "SuperLongWidgetName",
+  "description": "Short",
+  "price": 12.5
+}</textarea>
+    <button onclick="apiCall('POST', '/items/', {body: readJsonBody('body-invalid-model'), panelId: 'demo-invalid-model'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to trigger the model_validator</pre>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  打开 DevTools → Network 标签，发送 Demo 2 的请求，点击 422 响应查看 <strong>Response</strong>。
+  注意 <code>detail</code> 数组中每个元素的结构：<code>type</code>（错误类型）、<code>loc</code>（字段路径）、<code>msg</code>（错误消息）、<code>input</code>（原始输入值）。
+  对比 Demo 3 和 Demo 4 的 422 响应，注意 field_validator 和 model_validator 产生的错误在 <code>loc</code> 路径上的区别。
+</div>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>FastAPI 的 422 响应 detail 结构是怎样的？</summary>
+    <div class="answer">
+      <p>422 响应体是一个 JSON 对象，包含 <code>detail</code> 数组。每个元素包含：</p>
+      <ul>
+        <li><code>type</code>：错误类型标识，如 <code>value_error</code>、<code>missing</code>、<code>string_too_short</code></li>
+        <li><code>loc</code>：错误位置路径，如 <code>["body", "name"]</code>（field_validator）或 <code>["body"]</code>（model_validator）</li>
+        <li><code>msg</code>：人类可读的错误消息</li>
+        <li><code>input</code>：导致错误的原始输入值</li>
+      </ul>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>为什么 ItemUpdate 的字段都是 Optional？</summary>
+    <div class="answer">
+      <p>因为 <code>ItemUpdate</code> 用于 PATCH 部分更新——客户端只传需要修改的字段，未传的字段保持原值不变。如果字段是必填的，客户端就不得不传所有字段，失去了部分更新的意义。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>from_attributes=True 的作用是什么？</summary>
+    <div class="answer">
+      <p>它允许 Pydantic 模型从具有对应属性的对象（如 SQLAlchemy ORM 实例）构造，而不需要先手动转成 dict。例如 <code>ItemResponse.model_validate(orm_item)</code> 会自动读取 <code>orm_item.name</code>、<code>orm_item.price</code> 等属性。这在 FastAPI 中配合 <code>response_model</code> 使用非常方便。</p>
+    </div>
+  </details>
+</div>
+
+{% endblock %}

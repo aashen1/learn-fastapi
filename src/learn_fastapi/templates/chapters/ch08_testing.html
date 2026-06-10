@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+
+{% block title %}CH8. 测试 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH8. 测试</h1>
+<p>没有测试的代码就像没有安全带的汽车 —— 能跑，但出事就是大事故。测试是保障代码质量的最后一道防线。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>1. TestClient</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>基于 httpx，无需启动真实服务器</h3>
+<p>
+  FastAPI 的 <code>TestClient</code> 基于 <code>httpx</code>，直接调用 ASGI 应用，<strong>不需要启动真实的 HTTP 服务器</strong>。
+  这意味着测试速度快、无网络依赖、可完全控制环境：
+</p>
+
+<pre><code class="language-python">from fastapi.testclient import TestClient
+from learn_fastapi.app import app
+
+client = TestClient(app)  # 创建测试客户端
+
+def test_health_check():
+    response = client.get("/health")       # 像发 HTTP 请求一样调用
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}</code></pre>
+
+<h3>TestClient 的本质</h3>
+<p>
+  <code>TestClient</code> 并没有打开一个端口监听请求，而是直接在进程内调用 ASGI 应用。
+  它的 API 与 <code>requests</code> 库几乎一致，降低了学习成本：
+</p>
+
+<table>
+  <thead>
+    <tr><th></th><th>TestClient</th><th>真实 HTTP 请求</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>网络</strong></td><td>无（进程内调用）</td><td>需要网络</td></tr>
+    <tr><td><strong>速度</strong></td><td>毫秒级</td><td>受网络延迟影响</td></tr>
+    <tr><td><strong>启动</strong></td><td>无需启动服务器</td><td>需要启动服务器</td></tr>
+    <tr><td><strong>适用</strong></td><td>单元测试、集成测试</td><td>E2E 测试、性能测试</td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-source">
+  测试文件目录：<a class="source-link" href="/static/../tests/">tests/</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>2. 测试策略</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>单元测试 vs 集成测试</h3>
+
+<table>
+  <thead>
+    <tr><th></th><th>单元测试</th><th>集成测试</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>范围</strong></td><td>单个函数/类</td><td>多个组件协作</td></tr>
+    <tr><td><strong>速度</strong></td><td>极快（微秒级）</td><td>较慢（毫秒级）</td></tr>
+    <tr><td><strong>依赖</strong></td><td>Mock 掉外部依赖</td><td>使用真实（或测试）依赖</td></tr>
+    <tr><td><strong>本项目的测试</strong></td><td>较少（项目较简单）</td><td>为主（TestClient + 内存 DB）</td></tr>
+  </tbody>
+</table>
+
+<h3>测试金字塔</h3>
+<pre><code class="language-text">         ╱  E2E  ╲           少量，慢，高信心
+        ╱──────────╲
+       ╱  集成测试  ╲         适量，中速，中信心
+      ╱──────────────╲
+     ╱    单元测试     ╲      大量，快，基础信心
+    ╱──────────────────╲</code></pre>
+
+<h3>测试隔离</h3>
+<p>
+  本项目通过以下方式确保每个测试独立运行：
+</p>
+<ul>
+  <li><strong>内存数据库</strong>：<code>sqlite+aiosqlite://</code>（无文件，进程内），每个测试前建表、后删表</li>
+  <li><strong>环境变量隔离</strong>：<code>monkeypatch</code> 清除所有环境变量，确保测试使用默认配置</li>
+  <li><strong>依赖覆盖</strong>：<code>app.dependency_overrides</code> 替换真实数据库依赖</li>
+</ul>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>3. 依赖覆盖</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>app.dependency_overrides</h3>
+<p>
+  FastAPI 提供了 <code>dependency_overrides</code> 机制，可以在测试中替换任何依赖，无需修改业务代码。
+  本项目用它替换数据库会话，让测试使用内存 SQLite 而非真实数据库：
+</p>
+
+<pre><code class="language-python"># tests/conftest.py
+
+from learn_fastapi.app import app
+from learn_fastapi.db.engine import get_db
+
+# 内存 SQLite
+TEST_DATABASE_URL = "sqlite+aiosqlite://"
+test_engine = create_async_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+TestSessionFactory = async_sessionmaker(test_engine, expire_on_commit=False)
+
+async def override_get_db() -> AsyncSession:
+    """替代 get_db，使用测试数据库。"""
+    async with TestSessionFactory() as session:
+        yield session
+        await session.commit()
+
+# 关键：用 override_get_db 替换真实的 get_db
+app.dependency_overrides[get_db] = override_get_db</code></pre>
+
+<h3>覆盖原理</h3>
+<pre><code class="language-text">路由函数声明: async def get_items(db: AsyncSession = Depends(get_db))
+                                              ↓
+测试时: get_db → override_get_db（内存 SQLite）
+生产时: get_db → 真实的 get_db（文件 SQLite / PostgreSQL）</code></pre>
+
+<p>
+  这意味着路由代码<strong>完全不需要知道</strong>自己运行在测试还是生产环境 —— 依赖注入系统自动处理。
+</p>
+
+<h3>Mock 认证</h3>
+<p>
+  同样的机制可以 Mock 认证依赖。如果你想在测试中跳过登录流程，
+  可以覆盖 <code>get_current_user</code> 依赖，返回一个预设用户：
+</p>
+
+<pre><code class="language-python">from learn_fastapi.auth.dependencies import get_current_user
+from learn_fastapi.models.user import UserResponse
+
+def override_get_current_user():
+    return UserResponse(id=1, username="testuser")
+
+app.dependency_overrides[get_current_user] = override_get_current_user
+
+# 测试结束后清理
+# app.dependency_overrides.pop(get_current_user)</code></pre>
+
+<div class="callout callout-source">
+  测试配置与 fixture：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>4. 异步测试</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>httpx.AsyncClient + pytest-asyncio</h3>
+<p>
+  本项目的路由是异步的，但 <code>TestClient</code> 在同步测试函数中工作良好（它内部处理了异步调用）。
+  如果你需要编写真正的异步测试（例如测试 WebSocket、后台任务），可以使用 <code>httpx.AsyncClient</code> + <code>pytest-asyncio</code>：
+</p>
+
+<pre><code class="language-python">import pytest
+import httpx
+from learn_fastapi.app import app
+
+@pytest.mark.asyncio
+async def test_async_health_check():
+    async with httpx.AsyncClient(app=app, base_url="http://test") as client:
+        response = await client.get("/health")
+    assert response.status_code == 200</code></pre>
+
+<h3>何时用异步测试？</h3>
+<table>
+  <thead>
+    <tr><th>场景</th><th>推荐方式</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>普通 CRUD 端点测试</td><td><code>TestClient</code>（同步，简单）</td></tr>
+    <tr><td>WebSocket 测试</td><td><code>httpx.AsyncClient</code></td></tr>
+    <tr><td>后台任务测试</td><td><code>httpx.AsyncClient</code></td></tr>
+    <tr><td>需要 <code>await</code> 的数据库操作</td><td><code>pytest-asyncio</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-devtools">
+  本项目的测试使用同步 <code>TestClient</code>，因为 CRUD 端点测试不需要异步。
+  如果你添加了 WebSocket 端点（CH9），建议使用 <code>httpx.AsyncClient</code> 编写测试。
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>代码走读：conftest.py</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<p>这是整个测试套件的基础设施，让我们逐段理解：</p>
+
+<pre><code class="language-python"># tests/conftest.py
+
+# 1. 内存 SQLite —— 不写文件，测试结束即消失
+TEST_DATABASE_URL = "sqlite+aiosqlite://"
+test_engine = create_async_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+TestSessionFactory = async_sessionmaker(test_engine, expire_on_commit=False)
+
+# 2. 替换 get_db 依赖
+async def override_get_db() -> AsyncSession:
+    async with TestSessionFactory() as session:
+        yield session
+        await session.commit()
+
+app.dependency_overrides[get_db] = override_get_db
+
+# 3. 环境变量隔离 —— 确保每个测试使用默认配置
+@pytest.fixture(autouse=True)
+def _isolate_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in _SETTINGS_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    get_settings.cache_clear()
+
+# 4. 数据库表隔离 —— 每个测试前建表，测试后删表
+@pytest.fixture(autouse=True)
+def _setup_db() -> None:
+    asyncio.get_event_loop().run_until_complete(_create_tables())
+    yield
+    asyncio.get_event_loop().run_until_complete(_drop_tables())</code></pre>
+
+<p>关键设计决策：</p>
+<ul>
+  <li><code>autouse=True</code>：自动应用于每个测试，无需手动声明</li>
+  <li><code>monkeypatch.delenv</code>：清除环境变量，防止宿主环境影响测试</li>
+  <li><code>get_settings.cache_clear()</code>：清除 <code>@lru_cache</code> 缓存，确保下次调用重新读取配置</li>
+  <li><code>create_all / drop_all</code>：每个测试都有干净的数据库状态</li>
+</ul>
+
+<div class="callout callout-source">
+  完整 conftest.py：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>代码走读：test_items.py</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<p>CRUD 端点测试，覆盖创建、列表、查询、更新、删除的完整生命周期：</p>
+
+<pre><code class="language-python"># tests/test_items.py
+
+from fastapi.testclient import TestClient
+from learn_fastapi.app import app
+
+client = TestClient(app)
+
+# --- 创建 ---
+def test_create_item():
+    response = client.post("/items/", json={"name": "Widget", "price": 9.99, "description": "A useful widget"})
+    assert response.status_code == 201
+    data = response.json()
+    assert data["id"] == 1
+    assert data["name"] == "Widget"
+    assert data["price"] == 9.99
+
+def test_create_item_validation_error():
+    response = client.post("/items/", json={"price": 9.99})  # 缺少 name
+    assert response.status_code == 422
+
+# --- 列表 ---
+def test_list_items_empty():
+    response = client.get("/items/")
+    assert response.status_code == 200
+    assert response.json() == []
+
+def test_list_items_pagination():
+    for i in range(5):
+        client.post("/items/", json={"name": f"Item {i}", "price": float(i), "description": f"Item number {i}"})
+    response = client.get("/items/", params={"skip": 2, "limit": 2})
+    assert len(response.json()) == 2
+
+# --- 查询 ---
+def test_get_item_not_found():
+    response = client.get("/items/999")
+    assert response.status_code == 404
+
+# --- 更新 ---
+def test_update_item_partial():
+    client.post("/items/", json={"name": "Widget", "price": 9.99})
+    response = client.put("/items/1", json={"price": 14.99})  # 只更新 price
+    assert response.json()["price"] == 14.99
+    assert response.json()["name"] == "Widget"  # name 不变
+
+# --- 删除 ---
+def test_delete_item():
+    client.post("/items/", json={"name": "Widget", "price": 9.99})
+    response = client.delete("/items/1")
+    assert response.status_code == 204
+    assert client.get("/items/1").status_code == 404  # 删除后查不到</code></pre>
+
+<p>测试编写模式：</p>
+<ul>
+  <li><strong>Arrange-Act-Assert</strong>：准备数据 → 发送请求 → 断言结果</li>
+  <li><strong>正向 + 反向</strong>：<code>test_create_item</code>（成功）+ <code>test_create_item_validation_error</code>（失败）</li>
+  <li><strong>边界条件</strong>：<code>test_get_item_not_found</code>（不存在的 ID）</li>
+  <li><strong>副作用验证</strong>：<code>test_delete_item</code> 中删除后再 GET 确认 404</li>
+</ul>
+
+<div class="callout callout-source">
+  完整 test_items.py：<a class="source-link" href="/static/../tests/test_items.py">tests/test_items.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>代码走读：test_auth.py</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<p>认证流程测试，覆盖注册、登录、Token 验证的完整链路：</p>
+
+<pre><code class="language-python"># tests/test_auth.py
+
+from fastapi.testclient import TestClient
+from learn_fastapi.app import app
+
+client = TestClient(app)
+
+# --- 注册 ---
+def test_register():
+    response = client.post("/auth/register", json={"username": "testuser", "password": "test1234"})
+    assert response.status_code == 201
+    data = response.json()
+    assert data["username"] == "testuser"
+    assert "id" in data
+    assert "password" not in data          # 密码不能出现在响应中！
+    assert "hashed_password" not in data   # 哈希密码也不能！
+
+def test_register_duplicate_username():
+    client.post("/auth/register", json={"username": "testuser", "password": "test1234"})
+    response = client.post("/auth/register", json={"username": "testuser", "password": "other1234"})
+    assert response.status_code == 409     # ConflictError
+
+def test_register_short_password():
+    response = client.post("/auth/register", json={"username": "testuser", "password": "short"})
+    assert response.status_code == 422     # Pydantic 验证失败
+
+# --- 登录 ---
+def test_login():
+    client.post("/auth/register", json={"username": "testuser", "password": "test1234"})
+    response = client.post("/auth/token", json={"username": "testuser", "password": "test1234"})
+    assert response.status_code == 200
+    assert "access_token" in response.json()
+    assert response.json()["token_type"] == "bearer"
+
+def test_login_wrong_password():
+    client.post("/auth/register", json={"username": "testuser", "password": "test1234"})
+    response = client.post("/auth/token", json={"username": "testuser", "password": "wrong1234"})
+    assert response.status_code == 401
+
+# --- 受保护端点 ---
+def test_get_me():
+    # 先注册 → 再登录获取 Token → 用 Token 访问 /auth/me
+    client.post("/auth/register", json={"username": "testuser", "password": "test1234"})
+    token_resp = client.post("/auth/token", json={"username": "testuser", "password": "test1234"})
+    token = token_resp.json()["access_token"]
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json()["username"] == "testuser"
+
+def test_get_me_no_token():
+    response = client.get("/auth/me")
+    assert response.status_code == 401
+
+def test_get_me_invalid_token():
+    response = client.get("/auth/me", headers={"Authorization": "Bearer invalidtoken"})
+    assert response.status_code == 401</code></pre>
+
+<p>认证测试的关键点：</p>
+<ul>
+  <li><strong>安全断言</strong>：<code>"password" not in data</code> —— 确保密码和哈希不会泄露到响应中</li>
+  <li><strong>完整链路</strong>：<code>test_get_me</code> 模拟了 注册 → 登录 → 用 Token 访问 的完整流程</li>
+  <li><strong>负面测试</strong>：错误密码（401）、无 Token（401）、无效 Token（401）、重复注册（409）</li>
+  <li><strong>密码规则验证</strong>：短密码（422）、无数字密码（422）—— 测试 Pydantic 校验器</li>
+</ul>
+
+<div class="callout callout-source">
+  完整 test_auth.py：<a class="source-link" href="/static/../tests/test_auth.py">tests/test_auth.py</a>
+  <br>测试配置：<a class="source-link" href="/static/../tests/conftest.py">tests/conftest.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>运行测试</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<pre><code class="language-bash"># 运行所有测试
+pixi run test
+
+# 运行单个测试文件
+pixi run pytest tests/test_items.py -v
+
+# 运行单个测试函数
+pixi run pytest tests/test_items.py::test_create_item -v
+
+# 查看测试覆盖率
+pixi run pytest --cov=learn_fastapi --cov-report=term-missing</code></pre>
+
+<div class="callout callout-interview">
+  <strong>思考</strong>：为什么 <code>test_register_duplicate_username</code> 中要先注册一次再注册第二次？
+  如果两个测试并行执行，会有什么问题？本项目的 <code>autouse</code> fixture 如何解决这个问题？
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>面试要点</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>什么是 dependency_overrides？为什么不用 Mock？</summary>
+  <div class="answer">
+    <p><code>dependency_overrides</code> 是 FastAPI 内置的依赖替换机制，比 <code>unittest.mock.patch</code> 更优雅：</p>
+    <ul>
+      <li><strong>无需知道实现细节</strong>：只需知道依赖函数（如 <code>get_db</code>），不需要知道它在哪个模块被导入</li>
+      <li><strong>类型安全</strong>：替换函数必须与原函数签名兼容</li>
+      <li><strong>作用域清晰</strong>：覆盖只在 <code>app.dependency_overrides</code> 中生效，不影响其他代码</li>
+      <li><strong>自动清理</strong>：测试结束后可以 <code>pop</code> 恢复</li>
+    </ul>
+    <p>Mock 的问题：需要知道模块导入路径，容易因为重构而失效；且 Mock 是"猴子补丁"，可能影响全局状态。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>如何确保测试之间互不影响？</summary>
+  <div class="answer">
+    <p>测试隔离的核心原则：<strong>每个测试都应该能独立运行，且运行顺序不影响结果</strong>。</p>
+    <p>本项目的做法：</p>
+    <ul>
+      <li><strong>数据库隔离</strong>：每个测试前 <code>create_all</code>，测试后 <code>drop_all</code>，确保表是空的</li>
+      <li><strong>内存数据库</strong>：<code>sqlite+aiosqlite://</code> 不写文件，进程结束即消失</li>
+      <li><strong>环境变量隔离</strong>：<code>monkeypatch.delenv</code> 清除宿主环境的影响</li>
+      <li><strong>缓存清除</strong>：<code>get_settings.cache_clear()</code> 防止上一个测试的配置被缓存</li>
+    </ul>
+    <p>其他常见做法：事务回滚（每个测试在事务中运行，测试后 rollback）、测试数据库快照等。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>单元测试和集成测试的比例应该如何分配？</summary>
+  <div class="answer">
+    <p>遵循<strong>测试金字塔</strong>原则：</p>
+    <ul>
+      <li><strong>底层（最多）</strong>：单元测试，测试单个函数/类，快速、稳定</li>
+      <li><strong>中层（适量）</strong>：集成测试，测试多个组件协作，如 API 端点 + 数据库</li>
+      <li><strong>顶层（最少）</strong>：E2E 测试，测试完整用户流程，慢、脆弱</li>
+    </ul>
+    <p>本项目以集成测试为主（因为项目较简单），但生产项目应增加单元测试比例。
+    经验法则：<strong>70% 单元 / 20% 集成 / 10% E2E</strong>。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>TestClient 和真实 HTTP 请求有什么区别？什么场景下必须用真实请求？</summary>
+  <div class="answer">
+    <p><code>TestClient</code> 在进程内直接调用 ASGI 应用，跳过了网络层。区别：</p>
+    <ul>
+      <li><strong>跳过了</strong>：TCP 连接、DNS 解析、TLS 握手、反向代理</li>
+      <li><strong>保留了</strong>：路由匹配、依赖注入、中间件、异常处理、序列化/反序列化</li>
+    </ul>
+    <p><strong>必须用真实请求的场景</strong>：</p>
+    <ul>
+      <li>测试 CORS 头（浏览器 Preflight 行为）</li>
+      <li>测试 Nginx/反向代理配置</li>
+      <li>测试 HTTPS 重定向</li>
+      <li>性能/负载测试</li>
+      <li>测试跨服务交互</li>
+    </ul>
+  </div>
+</details>
+
+{% endblock %}

@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+
+{% block title %}CH7. 中间件与错误处理 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH7. 中间件与错误处理</h1>
+<p>请求进入路由之前、响应离开路由之后 —— 中间件是横切关注点的最佳归宿，而统一的错误处理让 API 行为可预测。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>1. 中间件概念</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>洋葱模型</h3>
+<p>
+  中间件按照<strong>洋葱模型</strong>工作：请求从外层向内穿透，响应从内层向外返回。
+  每一层中间件都可以在请求到达路由<strong>之前</strong>和响应返回<strong>之后</strong>执行逻辑：
+</p>
+
+<pre><code class="language-text">Request → Middleware1 → Middleware2 → Route Handler → Middleware2 → Middleware1 → Response
+              │              │              │               │              │
+              │              │              │               │              │
+         前置逻辑        前置逻辑       业务处理        后置逻辑        后置逻辑</code></pre>
+
+<h3>FastAPI / Starlette 中的中间件</h3>
+<p>
+  FastAPI 继承了 Starlette 的中间件体系。添加中间件的顺序很重要：<strong>先添加的中间件在最外层</strong>。
+</p>
+
+<pre><code class="language-python"># app.py 中的中间件注册（先添加 = 外层）
+app.add_middleware(TimingMiddleware)        # 外层：计时
+app.add_middleware(
+    CORSMiddleware,                         # 内层：CORS
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)</code></pre>
+
+<p>执行顺序：</p>
+<pre><code class="language-text">Request → TimingMiddleware(前置) → CORSMiddleware(前置) → Route → CORSMiddleware(后置) → TimingMiddleware(后置) → Response</code></pre>
+
+<div class="callout callout-devtools">
+  在下面的 Demo 1 中，你会在响应头中看到 <code>X-Process-Time</code> —— 这就是 TimingMiddleware 在"后置"阶段添加的。
+  打开 DevTools &rarr; Network，观察每个请求的 Response Headers。
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>2. CORS 中间件</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>为什么需要 CORS？</h3>
+<p>
+  浏览器的<strong>同源策略</strong>（Same-Origin Policy）默认阻止网页向不同源（协议 + 域名 + 端口）发送请求。
+  当前端（如 <code>http://localhost:3000</code>）需要调用后端 API（如 <code>http://localhost:8000</code>）时，
+  浏览器会先发送 <strong>Preflight 请求</strong>（<code>OPTIONS</code>），服务器必须返回正确的 CORS 头才能放行。
+</p>
+
+<pre><code class="language-text">浏览器（localhost:3000）         服务器（localhost:8000）
+        │                              │
+        │  OPTIONS /items/             │  ← Preflight 请求
+        │  Origin: http://localhost:3000│
+        │ ───────────────────────────► │
+        │                              │
+        │  200 OK                      │
+        │  Access-Control-Allow-Origin: *
+        │  Access-Control-Allow-Methods: *
+        │ ◄─────────────────────────── │
+        │                              │
+        │  GET /items/                 │  ← 实际请求
+        │ ───────────────────────────► │
+        │  200 OK                      │
+        │  Access-Control-Allow-Origin: *
+        │ ◄─────────────────────────── │</code></pre>
+
+<h3>CORSMiddleware 配置</h3>
+
+<pre><code class="language-python">from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],          # 允许的源（生产环境应限制具体域名）
+    allow_credentials=True,       # 允许携带 Cookie
+    allow_methods=["*"],          # 允许的 HTTP 方法
+    allow_headers=["*"],          # 允许的请求头
+)</code></pre>
+
+<table>
+  <thead>
+    <tr><th>参数</th><th>说明</th><th>生产建议</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>allow_origins</code></td><td>允许的源列表</td><td>不要用 <code>["*"]</code>，列出具体域名</td></tr>
+    <tr><td><code>allow_credentials</code></td><td>是否允许 Cookie</td><td>与 <code>origins=["*"]</code> 不能同时为真</td></tr>
+    <tr><td><code>allow_methods</code></td><td>允许的 HTTP 方法</td><td>按需限制，如 <code>["GET", "POST"]</code></td></tr>
+    <tr><td><code>allow_headers</code></td><td>允许的请求头</td><td>按需限制，如 <code>["Authorization"]</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-source">
+  CORS 中间件注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>3. 自定义中间件</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>TimingMiddleware：请求计时</h3>
+<p>
+  本项目的 <code>TimingMiddleware</code> 继承 <code>BaseHTTPMiddleware</code>，在请求处理前后记录耗时，
+  并将处理时间写入响应头 <code>X-Process-Time</code>：
+</p>
+
+<pre><code class="language-python">from starlette.middleware.base import BaseHTTPMiddleware
+
+class TimingMiddleware(BaseHTTPMiddleware):
+    """Middleware that logs request processing time."""
+
+    async def dispatch(self, request, call_next):
+        start = time.perf_counter()          # 前置：记录开始时间
+        response = await call_next(request)   # 调用下一层（路由或下一中间件）
+        elapsed = time.perf_counter() - start # 后置：计算耗时
+
+        logger.info("request",
+            method=request.method,
+            path=request.url.path,
+            status=response.status_code,
+            elapsed_ms=round(elapsed * 1000, 2),
+        )
+        response.headers["X-Process-Time"] = str(round(elapsed * 1000, 2))
+        return response</code></pre>
+
+<h3>BaseHTTPMiddleware 的局限</h3>
+<p>
+  <code>BaseHTTPMiddleware</code> 简单易用，但有局限：它会在请求体完全读取后才执行 <code>dispatch</code>，
+  不适合流式响应（如 SSE、大文件下载）。对于这些场景，应使用 Starlette 的纯 ASGI 中间件：
+</p>
+
+<pre><code class="language-python"># 纯 ASGI 中间件（更底层，更灵活）
+class RawMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        # 自定义逻辑...
+        await self.app(scope, receive, send)</code></pre>
+
+<div class="callout callout-source">
+  TimingMiddleware 实现：<a class="source-link" href="/static/../src/learn_fastapi/middleware.py">middleware.py</a>
+  <br>中间件注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>4. 异常处理</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>全局异常处理器</h3>
+<p>
+  FastAPI 提供 <code>@app.exception_handler()</code> 注册全局异常处理器。当路由抛出指定类型的异常时，
+  对应的处理器会接管响应，确保错误格式一致：
+</p>
+
+<pre><code class="language-python">from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppException)
+    async def app_exception_handler(request: Request, exc: AppException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail},
+        )</code></pre>
+
+<h3>自定义异常层级</h3>
+<p>
+  本项目定义了一个异常层级，所有业务异常继承自 <code>AppException</code>，统一由一个处理器处理：
+</p>
+
+<pre><code class="language-python">class AppException(Exception):
+    """Base application exception."""
+    def __init__(self, status_code: int = 500, detail: str = "Internal server error"):
+        self.status_code = status_code
+        self.detail = detail
+
+class NotFoundError(AppException):
+    """404: Resource not found."""
+    def __init__(self, detail: str = "Resource not found"):
+        super().__init__(status_code=404, detail=detail)
+
+class ConflictError(AppException):
+    """409: Resource conflict (e.g., duplicate)."""
+    def __init__(self, detail: str = "Resource conflict"):
+        super().__init__(status_code=409, detail=detail)
+
+class UnauthorizedError(AppException):
+    """401: Authentication failed."""
+    def __init__(self, detail: str = "Not authenticated"):
+        super().__init__(status_code=401, detail=detail)</code></pre>
+
+<h3>在路由中使用</h3>
+
+<pre><code class="language-python">from learn_fastapi.exceptions import NotFoundError, ConflictError
+
+@router.get("/items/{item_id}")
+async def get_item(item_id: int, db: AsyncSession = Depends(get_db)):
+    item = await crud.get_item(db, item_id)
+    if item is None:
+        raise NotFoundError(detail=f"Item {item_id} not found")  # → 404
+    return item
+
+@router.post("/auth/register")
+async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+    existing = await crud.get_user_by_username(db, user_in.username)
+    if existing:
+        raise ConflictError(detail="Username already exists")  # → 409
+    ...</code></pre>
+
+<h3>结构化错误响应</h3>
+<p>所有 <code>AppException</code> 都返回统一的 JSON 格式：</p>
+
+<pre><code class="language-json">// 404
+{
+  "detail": "Item 99999 not found"
+}
+
+// 409
+{
+  "detail": "Username already exists"
+}</code></pre>
+
+<p>
+  FastAPI 自带的验证错误（422）有自己的格式，包含 <code>detail</code> 数组，列出每个字段的具体错误：
+</p>
+
+<pre><code class="language-json">// 422 Validation Error (FastAPI 内置)
+{
+  "detail": [
+    {
+      "type": "missing",
+      "loc": ["body", "name"],
+      "msg": "Field required",
+      "input": {"price": 9.99}
+    }
+  ]
+}</code></pre>
+
+<div class="callout callout-source">
+  异常层级定义：<a class="source-link" href="/static/../src/learn_fastapi/exceptions.py">exceptions.py</a>
+  <br>异常处理器注册：<a class="source-link" href="/static/../src/learn_fastapi/app.py">app.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>动手试试：中间件与错误处理</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<!-- Demo 1: TimingMiddleware -->
+<div class="demo-panel" id="demo-timing">
+  <div class="demo-panel-header">Demo 1: 观察请求处理时间（TimingMiddleware）</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      发送请求后，展开 Response Headers 查看 <code>X-Process-Time</code> 头，这就是 TimingMiddleware 添加的处理耗时（毫秒）。
+    </p>
+    <button onclick="apiCall('GET', '/items/', { panelId: 'demo-timing' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: NotFoundError -->
+<div class="demo-panel" id="demo-notfound">
+  <div class="demo-panel-header">Demo 2: 资源不存在 → 404 NotFoundError</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/99999</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      请求一个不存在的 Item ID，触发 <code>NotFoundError</code>，返回 404 和结构化错误信息。
+    </p>
+    <button onclick="apiCall('GET', '/items/99999', { panelId: 'demo-notfound' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 3: Validation Error -->
+<div class="demo-panel" id="demo-validation">
+  <div class="demo-panel-header">Demo 3: 请求体验证失败 → 422</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      发送缺少必填字段 <code>name</code> 的 JSON，触发 FastAPI 内置的 Pydantic 验证错误（422）。
+      注意 422 的错误格式与自定义异常不同 —— 它包含 <code>detail</code> 数组。
+    </p>
+    <div class="demo-request-label">Body (JSON)</div>
+    <textarea class="demo-body-editor" id="validation-body">{
+  "price": 9.99
+}</textarea>
+    <button onclick="apiCall('POST', '/items/', { body: readJsonBody('validation-body'), panelId: 'demo-validation' })">
+      Send Request
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click "Send Request" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 4: ConflictError -->
+<div class="demo-panel" id="demo-conflict">
+  <div class="demo-panel-header">Demo 4: 重复用户名 → 409 ConflictError</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/auth/register</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      先注册一个用户，然后用<strong>相同用户名</strong>再次注册，触发 <code>ConflictError</code>，返回 409。
+      如果第一次注册返回 409，说明该用户名已存在，换个用户名即可。
+    </p>
+    <div class="demo-request-label">Body (JSON)</div>
+    <textarea class="demo-body-editor" id="conflict-body">{
+  "username": "conflictuser",
+  "password": "test1234"
+}</textarea>
+    <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('conflict-body'), panelId: 'demo-conflict' })">
+      Send Request (第一次：201)
+    </button>
+    <button onclick="apiCall('POST', '/auth/register', { body: readJsonBody('conflict-body'), panelId: 'demo-conflict' })">
+      Send Request (第二次：409)
+    </button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Click a button to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  打开 DevTools &rarr; Network 标签页，对比四种错误的差异：
+  <ul>
+    <li><strong>Demo 1</strong>：正常响应（200），但展开 Response Headers 可以看到 <code>X-Process-Time: 1.23</code>，这就是中间件添加的</li>
+    <li><strong>Demo 2</strong>：404 响应，错误格式为 <code>{"detail": "Item 99999 not found"}</code> —— 自定义异常处理器</li>
+    <li><strong>Demo 3</strong>：422 响应，错误格式为 <code>{"detail": [{"type": "missing", "loc": [...], ...}]}</code> —— FastAPI 内置验证</li>
+    <li><strong>Demo 4</strong>：409 响应，错误格式为 <code>{"detail": "Username already exists"}</code> —— 自定义异常处理器</li>
+  </ul>
+  <strong>关键区别</strong>：422 是 Pydantic 验证错误，格式由 FastAPI 控制；404/409 是自定义异常，格式由我们的 <code>app_exception_handler</code> 控制。
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>面试要点</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>中间件的执行顺序是什么？先添加的先执行还是后执行？</summary>
+  <div class="answer">
+    <p>在 FastAPI/Starlette 中，<strong>先添加的中间件在最外层</strong>。请求从外层向内穿透，响应从内层向外返回。</p>
+    <p>因此，先添加的中间件的<strong>前置逻辑</strong>先执行，<strong>后置逻辑</strong>后执行（类似装饰器的嵌套）。</p>
+    <p>实践中，日志/计时等横切关注点应放在最外层（先添加），CORS 等协议层放在内层（后添加）。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>BaseHTTPMiddleware 有什么局限？什么场景下不应该用它？</summary>
+  <div class="answer">
+    <p><code>BaseHTTPMiddleware</code> 的局限：</p>
+    <ul>
+      <li><strong>流式响应</strong>：不支持 SSE（Server-Sent Events）和流式文件下载，因为它会等待整个响应体</li>
+      <li><strong>WebSocket</strong>：无法拦截 WebSocket 连接</li>
+      <li><strong>性能</strong>：每次请求都会创建额外的协程，对极高并发场景有微小开销</li>
+    </ul>
+    <p>替代方案：使用纯 ASGI 中间件（实现 <code>__call__(self, scope, receive, send)</code>），更底层但更灵活。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>为什么需要自定义异常层级？直接用 HTTPException 不行吗？</summary>
+  <div class="answer">
+    <p><code>HTTPException</code> 可以工作，但有不足：</p>
+    <ul>
+      <li><strong>类型安全</strong>：<code>HTTPException(status_code=404)</code> 是字符串约定，<code>raise NotFoundError()</code> 是类型约束，IDE 可以自动补全</li>
+      <li><strong>统一格式</strong>：自定义处理器保证所有业务错误返回相同的 JSON 结构，前端只需一套错误处理逻辑</li>
+      <li><strong>可扩展</strong>：可以添加 <code>error_code</code>、<code>timestamp</code> 等字段，或记录错误日志</li>
+      <li><strong>语义清晰</strong>：<code>raise ConflictError("Username already exists")</code> 比 <code>raise HTTPException(409, "Username already exists")</code> 更具表达力</li>
+    </ul>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>CORS 的 <code>allow_origins=["*"]</code> 在生产环境有什么风险？</summary>
+  <div class="answer">
+    <p><code>allow_origins=["*"]</code> 允许任何网站向你的 API 发请求，风险包括：</p>
+    <ul>
+      <li><strong>CSRF 攻击</strong>：恶意网站可以代替用户向你的 API 发送请求（如果用户已登录）</li>
+      <li><strong>数据泄露</strong>：恶意网站可以读取 API 响应（如果 <code>allow_credentials=False</code>）</li>
+    </ul>
+    <p><strong>注意</strong>：<code>allow_origins=["*"]</code> 和 <code>allow_credentials=True</code> 不能同时生效（浏览器会拒绝）。</p>
+    <p><strong>生产建议</strong>：列出具体允许的域名，如 <code>allow_origins=["https://myapp.com"]</code>。</p>
+  </div>
+</details>
+
+{% endblock %}

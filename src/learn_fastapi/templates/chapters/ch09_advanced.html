@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block title %}CH9. 进阶主题 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH9. 进阶主题</h1>
+<p>掌握了基础之后，让我们探索 FastAPI 的高级特性——后台任务、文件上传、WebSocket 和部署配置。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>1. Background Tasks</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>为什么需要后台任务？</h3>
+<p>
+  有些操作不需要在请求-响应周期内完成，比如发送邮件、写日志、更新缓存。
+  如果让用户等待这些慢操作，会严重影响响应速度。后台任务让这些操作在响应返回<strong>之后</strong>执行。
+</p>
+
+<pre><code class="language-python">from fastapi import BackgroundTasks
+
+async def send_email(to: str, subject: str):
+    """模拟发送邮件——可能需要几秒"""
+    import asyncio
+    await asyncio.sleep(2)
+    print(f"Email sent to {to}: {subject}")
+
+@router.post("/send-notification")
+async def send_notification(
+    email: str,
+    background_tasks: BackgroundTasks,
+):
+    # 将邮件发送加入后台任务
+    background_tasks.add_task(send_email, to=email, subject="Welcome!")
+    # 立即返回响应，不等邮件发送完成
+    return {"message": "Notification scheduled"}</code></pre>
+
+<h3>BackgroundTasks vs Celery</h3>
+<table>
+  <thead>
+    <tr><th></th><th>BackgroundTasks</th><th>Celery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>复杂度</strong></td><td>零配置，开箱即用</td><td>需要消息队列（Redis/RabbitMQ）</td></tr>
+    <tr><td><strong>持久化</strong></td><td>无，进程重启任务丢失</td><td>有，任务持久化在队列中</td></tr>
+    <tr><td><strong>重试</strong></td><td>不支持</td><td>支持自动重试</td></tr>
+    <tr><td><strong>监控</strong></td><td>无</td><td>Flower 等监控工具</td></tr>
+    <tr><td><strong>适用场景</strong></td><td>轻量任务（邮件、日志）</td><td>重量级任务（报表生成、批量处理）</td></tr>
+  </tbody>
+</table>
+
+<p>经验法则：<strong>简单任务用 BackgroundTasks，复杂任务用 Celery</strong>。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>2. 文件上传</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>UploadFile 类型</h3>
+<p>
+  FastAPI 提供了 <code>UploadFile</code> 类型来处理文件上传。它比直接读取字节流更高效，
+  因为它使用<strong>临时文件</strong>存储上传内容，而不是全部加载到内存：
+</p>
+
+<pre><code class="language-python">from fastapi import UploadFile, File
+
+@router.post("/upload/")
+async def upload_file(file: UploadFile = File(...)):
+    # file.filename — 原始文件名
+    # file.content_type — MIME 类型
+    # file.size — 文件大小（字节）
+    contents = await file.read()
+
+    # 实际项目中，应该将文件保存到对象存储（S3、OSS）
+    # 而不是读取到内存中
+    return {
+        "filename": file.filename,
+        "content_type": file.content_type,
+        "size": len(contents),
+    }</code></pre>
+
+<h3>大文件流式处理</h3>
+<p>
+  对于大文件，不要一次性 <code>read()</code>，而应该使用 <code>chunks()</code> 分块读取：
+</p>
+
+<pre><code class="language-python">@router.post("/upload/large")
+async def upload_large_file(file: UploadFile = File(...)):
+    total_size = 0
+    # 分块读取，每次最多 1MB，避免内存溢出
+    async for chunk in file.chunks():
+        total_size += len(chunk)
+        # 将 chunk 写入磁盘或对象存储
+        # await save_chunk(chunk)
+    return {"filename": file.filename, "size": total_size}</code></pre>
+
+<div class="callout callout-source">
+  文件上传路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/upload.py">routers/upload.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>3. WebSocket</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>长连接通信</h3>
+<p>
+  HTTP 是请求-响应模式——客户端问，服务器答。WebSocket 则是<strong>全双工长连接</strong>，
+  服务器可以主动推送数据给客户端，适合实时场景：聊天、通知、股票行情。
+</p>
+
+<pre><code class="language-python">from fastapi import WebSocket, WebSocketDisconnect
+
+@router.websocket("/ws/echo")
+async def websocket_echo(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            data = await websocket.receive_text()
+            await websocket.send_text(f"Echo: {data}")
+    except WebSocketDisconnect:
+        print("Client disconnected")</code></pre>
+
+<h3>聊天室示例</h3>
+<p>
+  真实场景中，通常需要管理多个连接（如聊天室广播）。核心思路是维护一个<strong>连接池</strong>：
+</p>
+
+<pre><code class="language-python">class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: str):
+        for connection in self.active_connections:
+            await connection.send_text(message)
+
+manager = ConnectionManager()
+
+@router.websocket("/ws/chat")
+async def websocket_chat(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            data = await websocket.receive_text()
+            await manager.broadcast(data)
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)</code></pre>
+
+<div class="callout callout-source">
+  WebSocket 路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/ws.py">routers/ws.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>4. 应用配置与部署</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<h3>多环境配置</h3>
+<p>
+  开发、测试、生产环境通常需要不同的配置（数据库 URL、密钥、日志级别等）。
+  推荐使用 <code>pydantic-settings</code> 管理配置，从环境变量读取：
+</p>
+
+<pre><code class="language-python">from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    DATABASE_URL: str = "sqlite+aiosqlite:///./dev.db"
+    SECRET_KEY: str = "dev-secret-key"
+    DEBUG: bool = True
+    LOG_LEVEL: str = "DEBUG"
+
+    class Config:
+        env_file = ".env"
+
+settings = Settings()  # 自动从环境变量读取</code></pre>
+
+<h3>Docker 部署</h3>
+
+<pre><code class="language-dockerfile">FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+
+CMD ["uvicorn", "learn_fastapi.main:app", "--host", "0.0.0.0", "--port", "80"]</code></pre>
+
+<h3>Uvicorn Workers</h3>
+<p>
+  生产环境应使用多 worker 进程充分利用多核 CPU：
+</p>
+
+<pre><code class="language-bash"># 单 worker（开发）
+uvicorn learn_fastapi.main:app --reload
+
+# 多 worker（生产）
+uvicorn learn_fastapi.main:app --workers 4 --host 0.0.0.0 --port 80</code></pre>
+
+<p>注意：使用多 worker 时，<code>--reload</code> 必须关闭，且内存中的状态（如 WebSocket 连接池）不再共享。此时需要使用 Redis 等外部存储来共享状态。</p>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>BackgroundTasks 和 Celery 怎么选？</summary>
+    <div class="answer">
+      <p><strong>BackgroundTasks</strong>：零配置，任务在同一个进程中执行，适合轻量操作（发邮件、写日志）。缺点是进程重启任务丢失，不支持重试和监控。</p>
+      <p><strong>Celery</strong>：需要消息队列，任务持久化，支持重试、定时任务、监控。适合重量级任务（报表生成、批量数据处理）。</p>
+      <p>经验法则：如果任务失败可以接受，用 BackgroundTasks；如果任务不能丢，用 Celery。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>多 worker 部署时 WebSocket 连接池怎么办？</summary>
+    <div class="answer">
+      <p>多 worker 意味着多个独立进程，每个进程有自己的内存空间。WebSocket 连接池只存在于接受连接的那个进程中，其他进程无法访问。</p>
+      <p>解决方案：使用 Redis Pub/Sub 或消息队列在 worker 之间广播消息。每个 worker 订阅频道，收到消息后推送给自己管理的连接。</p>
+    </div>
+  </details>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>动手试试</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<!-- Demo 1: File Upload -->
+<div class="demo-panel" id="demo-upload">
+  <div class="demo-panel-header">Demo 1: 文件上传</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/upload/</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      选择一个文件，点击 Upload 发送。文件以 <code>multipart/form-data</code> 格式上传。
+    </p>
+    <input type="file" id="upload-file">
+    <button onclick="uploadFile()">Upload</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response <span class="demo-response-status">---</span></div>
+      <pre class="demo-response-body">Select a file and click "Upload" to see the result</pre>
+      <details class="demo-response-headers">
+        <summary>Response Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: WebSocket Echo -->
+<div class="demo-panel" id="demo-ws">
+  <div class="demo-panel-header">Demo 2: WebSocket Echo</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">WS</span>
+      <span class="demo-request-url">/ws/echo</span>
+    </div>
+    <p style="font-size:0.85rem;color:var(--pico-muted-color);margin-bottom:0.5rem;">
+      点击 Connect 建立 WebSocket 连接，输入消息点击 Send，服务器会原样返回。点击 Disconnect 断开连接。
+    </p>
+    <div class="ws-demo">
+      <button onclick="wsConnect('/ws/echo', 'ws-messages')">Connect</button>
+      <button onclick="wsDisconnect()">Disconnect</button>
+      <div id="ws-messages" class="ws-messages"></div>
+      <div class="ws-input-row">
+        <input type="text" id="ws-message" placeholder="Type a message...">
+        <button onclick="wsSend(document.getElementById('ws-message').value)">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  打开 DevTools &rarr; Network 标签页，重点观察：
+  <ul>
+    <li><strong>Demo 1</strong>：请求的 Content-Type 是 <code>multipart/form-data</code>，不是 JSON。这是文件上传的标准格式。</li>
+    <li><strong>Demo 2</strong>：在 Network 中筛选 <code>WS</code> 类型，点击连接后切换到 <strong>Messages</strong> 标签页，可以看到实时收发的 WebSocket 帧（frames）。</li>
+  </ul>
+  <strong>提示</strong>：WebSocket 连接在 Network 面板中显示为持续进行的请求，不会像 HTTP 请求那样有明确的结束时间。
+</div>
+
+<div class="callout callout-source">
+  文件上传路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/upload.py">routers/upload.py</a>
+  <br>WebSocket 路由：<a class="source-link" href="/static/../src/learn_fastapi/routers/ws.py">routers/ws.py</a>
+</div>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>面试要点</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>UploadFile 和 bytes 有什么区别？</summary>
+  <div class="answer">
+    <p><code>bytes</code> 将整个文件读入内存，适合小文件。如果用户上传 1GB 的文件，服务器就会消耗 1GB 内存。</p>
+    <p><code>UploadFile</code> 使用 SpooledTemporaryFile，小文件在内存中，大文件自动写入磁盘。还提供 <code>chunks()</code> 方法支持流式读取，适合处理大文件。</p>
+    <p>生产环境建议始终使用 <code>UploadFile</code>，并通过 <code>chunks()</code> 流式处理。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>WebSocket 和 HTTP 轮询有什么区别？</summary>
+  <div class="answer">
+    <p><strong>HTTP 轮询</strong>：客户端反复发送 HTTP 请求询问"有新消息吗？"。大量无效请求浪费带宽，延迟取决于轮询间隔。</p>
+    <p><strong>WebSocket</strong>：建立一次 TCP 连接后，双方可以随时发送数据。没有无效请求，延迟极低，服务器可以主动推送。</p>
+    <p>选择建议：需要实时双向通信用 WebSocket；只需偶尔拉取数据用 HTTP。</p>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>生产环境如何部署 FastAPI？</summary>
+  <div class="answer">
+    <p>推荐方案：</p>
+    <ul>
+      <li>使用 <code>uvicorn</code> 作为 ASGI 服务器，多 worker 充分利用 CPU</li>
+      <li>前面放 Nginx 做反向代理，处理 TLS 终止、静态文件、负载均衡</li>
+      <li>用 Docker 容器化，配合 Docker Compose 或 K8s 编排</li>
+      <li>配置从环境变量读取，不要硬编码</li>
+    </ul>
+    <p>命令示例：<code>uvicorn app.main:app --workers 4 --host 0.0.0.0 --port 8000</code></p>
+  </div>
+</details>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function uploadFile() {
+  const fileInput = document.getElementById('upload-file');
+  if (!fileInput.files[0]) { alert('Please select a file'); return; }
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  apiCall('POST', '/upload/', { body: formData, formData: true, panelId: 'demo-upload' });
+}
+</script>
+{% endblock %}

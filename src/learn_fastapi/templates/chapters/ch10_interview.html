@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}CH10. 面试冲刺 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH10. 面试冲刺</h1>
+<p>汇总全书核心知识点，以问答形式帮你快速回顾。每个问题都可以展开查看答案，点击章节链接回到对应内容深入复习。</p>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>框架对比与原理</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>1. FastAPI vs Flask vs Django 对比？</summary>
+  <div class="answer">
+    <p><strong>FastAPI</strong>：异步框架，自动生成 OpenAPI 文档，内置依赖注入和 Pydantic 数据校验，性能最高，适合 API 优先的项目。</p>
+    <p><strong>Flask</strong>：同步微框架，灵活但功能需自行组装（ORM、认证、校验都要自己选型），适合小型项目和快速原型。</p>
+    <p><strong>Django</strong>：全功能框架，自带 ORM、Admin、Auth 等"电池"，适合内容管理类应用，但异步支持不如 FastAPI 成熟。</p>
+    <a class="source-link" href="/tutorial/ch1">Ch1</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>2. ASGI vs WSGI 区别？</summary>
+  <div class="answer">
+    <p><strong>WSGI</strong>（Web Server Gateway Interface）：同步协议，一个请求占用一个线程，无法处理长连接（WebSocket）。Flask/Django 默认使用 WSGI。</p>
+    <p><strong>ASGI</strong>（Asynchronous Server Gateway Interface）：WSGI 的异步升级版，支持 async/await、WebSocket、Server-Sent Events。FastAPI 基于 ASGI，用 uvicorn 作为服务器。</p>
+    <p>核心区别：WSGI 是 <code>callable(environ, start_response)</code>，ASGI 是 <code>async callable(scope, receive, send)</code>，多了一个 <code>receive</code> 通道，支持双向通信。</p>
+    <a class="source-link" href="/tutorial/ch1">Ch1</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>3. FastAPI 自动文档生成的原理？</summary>
+  <div class="answer">
+    <p>FastAPI 根据路由函数的<strong>类型注解</strong>和 <strong>Pydantic 模型</strong>自动生成 OpenAPI 3.0 规范（JSON Schema）。每个路由的参数类型、请求体、响应模型都被解析成 OpenAPI 的 path、operation、schema 对象。</p>
+    <p>Swagger UI 和 ReDoc 是两个现成的 OpenAPI 可视化工具，FastAPI 自动挂载它们。你写代码就是在写文档——零额外成本。</p>
+    <p>自定义文档：可以通过 <code>description</code>、<code>response_model</code>、<code>responses</code> 等参数丰富文档内容。</p>
+    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+  </div>
+</details>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>认证与安全</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>4. 如何实现认证？</summary>
+  <div class="answer">
+    <p>FastAPI 通过 <code>fastapi.security</code> 模块提供认证支持。常用方案：</p>
+    <ul>
+      <li><strong>OAuth2PasswordBearer</strong>：从请求头提取 Bearer Token，配合 JWT 实现无状态认证</li>
+      <li><strong>HTTPBearer</strong>：更底层的 Bearer Token 提取器</li>
+      <li><strong>APIKeyHeader / APIKeyQuery</strong>：API Key 认证</li>
+    </ul>
+    <p>核心流程：用户登录 → 服务器签发 JWT → 客户端携带 Token 请求 → 依赖注入验证 Token 并返回当前用户。</p>
+    <a class="source-link" href="/tutorial/ch6">Ch6</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>10. JWT 的优缺点？</summary>
+  <div class="answer">
+    <p><strong>优点</strong>：无状态，服务器不需要存储 session，天然支持水平扩展；跨域友好，适合微服务架构；自包含用户信息，减少数据库查询。</p>
+    <p><strong>缺点</strong>：签发后无法主动撤销（除非引入黑名单，又变成有状态）；Payload 是 Base64 编码而非加密，敏感信息不能放进去；Token 体积比 session ID 大，每次请求都要传输。</p>
+    <p>最佳实践：Access Token 短有效期 + Refresh Token 长有效期，Token 存 HttpOnly Cookie 防 XSS。</p>
+    <a class="source-link" href="/tutorial/ch6">Ch6</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>12. CORS 是什么？为什么需要？</summary>
+  <div class="answer">
+    <p><strong>CORS</strong>（Cross-Origin Resource Sharing）是浏览器的安全策略：默认情况下，网页的 JavaScript 只能请求同源（同协议+域名+端口）的 API。跨域请求会被浏览器拦截。</p>
+    <p>前后端分离时，前端 <code>localhost:3000</code> 访问后端 <code>localhost:8000</code> 就是跨域。服务器需要返回 <code>Access-Control-Allow-Origin</code> 等响应头来告诉浏览器"允许跨域"。</p>
+    <p>FastAPI 中使用 <code>CORSMiddleware</code> 配置允许的源、方法和头。注意：CORS 是浏览器策略，Postman/curl 不受限制。</p>
+    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+  </div>
+</details>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>数据库与数据校验</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>5. 如何处理数据库迁移？</summary>
+  <div class="answer">
+    <p>使用 <strong>Alembic</strong> 管理 SQLAlchemy 模型的数据库迁移。核心流程：</p>
+    <ul>
+      <li><code>alembic revision --autogenerate -m "描述"</code>：对比模型和数据库，自动生成迁移脚本</li>
+      <li><code>alembic upgrade head</code>：执行迁移，将数据库 schema 更新到最新</li>
+      <li><code>alembic downgrade -1</code>：回退一个版本</li>
+    </ul>
+    <p>开发阶段可以用 <code>create_all()</code> 快速建表，但生产环境必须用 Alembic，因为生产数据库有真实数据，不能删表重建。</p>
+    <a class="source-link" href="/tutorial/ch5">Ch5</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>9. Pydantic v2 比 v1 快多少？为什么？</summary>
+  <div class="answer">
+    <p>Pydantic v2 的核心校验逻辑用 <strong>Rust</strong> 重写，比 v1 快 <strong>5~50 倍</strong>（取决于模型复杂度）。</p>
+    <p>性能提升来源：Rust 的零成本抽象、SIMD 指令优化字符串处理、更高效的内存布局。Python 层只负责调用 Rust 编译的校验函数。</p>
+    <p>API 层面，v2 用 <code>model_validate()</code> 替代 v1 的 <code>parse_obj()</code>，用 <code>model_dump()</code> 替代 <code>dict()</code>，命名更清晰。<code>from_attributes=True</code> 替代了 v1 的 <code>orm_mode=True</code>。</p>
+    <a class="source-link" href="/tutorial/ch3">Ch3</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>15. N+1 查询问题及解决方案？</summary>
+  <div class="answer">
+    <p><strong>N+1 问题</strong>：查询 1 次获取 N 条主记录，然后对每条记录再查 1 次关联数据，总共 N+1 次查询。例如获取 10 个订单及其用户信息，执行 1 + 10 = 11 次查询。</p>
+    <p><strong>解决方案</strong>：</p>
+    <ul>
+      <li><code>selectinload()</code>：用 IN 查询一次性加载所有关联数据（推荐）</li>
+      <li><code>joinedload()</code>：用 JOIN 在一次查询中获取主表和关联表数据</li>
+      <li><code>subqueryload()</code>：用子查询加载关联数据</li>
+    </ul>
+    <p>SQLAlchemy 2.0 中：<code>select(Order).options(selectinload(Order.user))</code>，只需 2 次查询而非 N+1 次。</p>
+    <a class="source-link" href="/tutorial/ch5">Ch5</a>
+  </div>
+</details>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>架构与设计</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>6. 如何做错误处理？</summary>
+  <div class="answer">
+    <p>FastAPI 的错误处理分三层：</p>
+    <ul>
+      <li><strong>HTTPException</strong>：路由中主动抛出，FastAPI 自动转为对应状态码的 JSON 响应</li>
+      <li><strong>RequestValidationError</strong>：Pydantic 校验失败时自动抛出，默认返回 422 + 详细错误字段</li>
+      <li><strong>全局异常处理器</strong>：用 <code>@app.exception_handler(SomeException)</code> 统一处理未捕获异常，返回自定义格式</li>
+    </ul>
+    <p>最佳实践：业务错误用 HTTPException，校验错误交给 Pydantic，未预期错误用全局处理器兜底并记录日志。</p>
+    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>7. FastAPI 的依赖注入怎么理解？</summary>
+  <div class="answer">
+    <p>依赖注入（DI）是一种设计模式：组件不自己创建依赖，而是声明"我需要什么"，由框架自动提供。FastAPI 通过 <code>Depends()</code> 实现。</p>
+    <p>核心特性：依赖可以嵌套（A 依赖 B，B 依赖 C，框架递归解析）；同一请求内依赖结果默认缓存；依赖函数可以用 <code>yield</code> 管理资源生命周期（如数据库事务）。</p>
+    <p>典型用法：数据库会话注入、分页参数复用、认证用户注入。测试时可通过 <code>app.dependency_overrides</code> 替换依赖。</p>
+    <a class="source-link" href="/tutorial/ch4">Ch4</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>11. 中间件的执行顺序？</summary>
+  <div class="answer">
+    <p>中间件按<strong>注册顺序</strong>形成洋葱模型：最后注册的中间件最先执行请求处理逻辑，最后执行响应处理逻辑。</p>
+    <p>例如注册顺序为 A → B → C，请求经过顺序是 C → B → A → 路由 → A → B → C。即最外层中间件最先接触请求和最后接触响应。</p>
+    <p>注意：<code>@app.middleware("http")</code> 装饰器注册的中间件，先注册的在内层。而 <code>app.add_middleware()</code> 添加的中间件，先添加的在外层。两者混用时要注意执行顺序。</p>
+    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+  </div>
+</details>
+
+<!-- ──────────────────────────────────────────────────────── -->
+<h2>异步与部署</h2>
+<!-- ──────────────────────────────────────────────────────── -->
+
+<details class="interview-qa">
+  <summary>8. 如何测试 FastAPI 应用？</summary>
+  <div class="answer">
+    <p>使用 <code>pytest</code> + <code>httpx</code> 的 <code>AsyncClient</code> 进行异步测试：</p>
+    <ul>
+      <li><code>TestClient</code>（同步）：基于 httpx，适合简单测试，不需要 <code>async def</code></li>
+      <li><code>AsyncClient</code>（异步）：需要 <code>pytest-asyncio</code>，能测试真实的异步行为</li>
+    </ul>
+    <p>关键技巧：用 <code>app.dependency_overrides</code> 替换数据库等依赖为测试版本，避免影响真实数据。测试数据库用 SQLite 内存模式，每个测试函数独立创建和销毁。</p>
+    <a class="source-link" href="/tutorial/ch2">Ch2</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>13. async def 和 def 的区别？何时用哪个？</summary>
+  <div class="answer">
+    <p><strong>async def</strong>：协程函数，在事件循环中执行，遇到 I/O 等待时自动让出控制权，允许处理其他请求。适合网络请求、数据库查询等 I/O 密集操作。</p>
+    <p><strong>def</strong>：同步函数，FastAPI 会在线程池中执行它，不阻塞事件循环。适合 CPU 密集操作或调用同步库（如某些 ORM 的同步驱动）。</p>
+    <p>选择原则：I/O 密集用 <code>async def</code>，CPU 密集或调用同步库用 <code>def</code>。不要在 <code>async def</code> 中调用同步阻塞操作（如 <code>time.sleep()</code>），会阻塞整个事件循环。</p>
+    <a class="source-link" href="/tutorial/ch1">Ch1</a>
+  </div>
+</details>
+
+<details class="interview-qa">
+  <summary>14. 如何部署 FastAPI 应用？</summary>
+  <div class="answer">
+    <p>推荐部署方案：</p>
+    <ul>
+      <li><strong>ASGI 服务器</strong>：uvicorn（最常用），多 worker 充分利用多核 CPU</li>
+      <li><strong>反向代理</strong>：Nginx 处理 TLS 终止、静态文件、负载均衡、限流</li>
+      <li><strong>容器化</strong>：Docker 打包，Docker Compose 编排多服务（API + DB + Redis）</li>
+      <li><strong>进程管理</strong>：Supervisor 或 systemd 管理 uvicorn 进程</li>
+    </ul>
+    <p>生产命令：<code>uvicorn app.main:app --workers 4 --host 0.0.0.0 --port 8000</code>，注意关闭 <code>--reload</code>。</p>
+    <a class="source-link" href="/tutorial/ch9">Ch9</a>
+  </div>
+</details>
+
+{% endblock %}

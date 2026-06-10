@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Learn FastAPI - Interactive Tutorial{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <h1>Learn FastAPI</h1>
+  <p>通过浏览器交互式学习 FastAPI —— 这个网站本身就是教程，教你读懂它的源代码。</p>
+</div>
+
+<div class="quick-start">
+  <hgroup>
+    <h2>Quick Start</h2>
+    <p>三步启动，开始学习</p>
+  </hgroup>
+  <ol>
+    <li><code>pixi install</code> &mdash; 安装依赖</li>
+    <li><code>pixi run dev</code> &mdash; 启动开发服务器</li>
+    <li>打开浏览器访问 <code>http://localhost:8000</code></li>
+  </ol>
+</div>
+
+<h2>Chapters</h2>
+
+<div class="chapter-grid">
+  {% for ch in chapters %}
+  <a href="/tutorial/{{ ch.id }}" class="chapter-card">
+    <h3>{{ ch.id | upper }}. {{ ch.title }}</h3>
+    <p>
+      {% if ch.id == "ch1" %}类型注解、装饰器、async/await、Pydantic 入门
+      {% elif ch.id == "ch2" %}路由、路径参数、查询参数、请求体、响应模型
+      {% elif ch.id == "ch3" %}BaseModel、Field 校验、Create/Update/Response 分离
+      {% elif ch.id == "ch4" %}Depends()、数据库会话注入、分页参数、认证用户注入
+      {% elif ch.id == "ch5" %}SQLAlchemy 2.0 异步 ORM、Model vs Schema、CRUD
+      {% elif ch.id == "ch6" %}JWT 原理、OAuth2 Password Flow、密码哈希
+      {% elif ch.id == "ch7" %}中间件洋葱模型、CORS、全局异常处理
+      {% elif ch.id == "ch8" %}TestClient、依赖覆盖、测试隔离
+      {% elif ch.id == "ch9" %}文件上传、WebSocket、Background Tasks
+      {% elif ch.id == "ch10" %}面试高频问题速答、项目架构讲解
+      {% endif %}
+    </p>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="callout callout-devtools">
+  学习过程中，建议始终打开浏览器的开发者工具（按 <kbd>F12</kbd> 或 <kbd>Ctrl+Shift+I</kbd>）。
+  切换到 <strong>Network</strong> 标签页，可以实时观察每个 API 请求的细节：URL、请求头、请求体、响应状态码、响应体等。
+  这是理解 HTTP API 最直观的方式。
+</div>
+
+<div class="callout callout-source">
+  本教程中的源码链接指向项目文件路径，建议在 IDE（如 VS Code）中打开项目，对照网页教程阅读源代码。
+</div>
+{% endblock %}

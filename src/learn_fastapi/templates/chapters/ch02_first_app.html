@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+
+{% block title %}CH2. 第一个 FastAPI 应用 — Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>第一个 FastAPI 应用</h1>
+<p>本章带你从零搭建一个完整的 FastAPI 应用，理解应用实例、路由、请求体和响应模型这四大核心概念。每个知识点都配有可交互的在线演示。</p>
+
+<hr>
+
+<h2>1. FastAPI 应用实例</h2>
+
+<h3>1.1 <code>app = FastAPI()</code> 做了什么？</h3>
+<p>创建 <code>FastAPI()</code> 实例时，框架会初始化：</p>
+<ul>
+  <li><strong>路由表</strong>：存储所有路径操作（path operation）的映射</li>
+  <li><strong>OpenAPI Schema</strong>：自动生成的 API 文档数据结构</li>
+  <li><strong>依赖注入系统</strong>：管理 <code>Depends()</code> 依赖关系</li>
+  <li><strong>中间件栈</strong>：请求/响应的处理管道</li>
+  <li><strong>异常处理器</strong>：全局错误处理机制</li>
+</ul>
+
+<pre><code class="language-python">from fastapi import FastAPI
+
+# 最简实例
+app = FastAPI()
+
+# 带元数据的实例（推荐）
+app = FastAPI(
+    title="My API",
+    version="1.0.0",
+    description="A learning project",
+)</code></pre>
+
+<h3>1.2 应用生命周期</h3>
+<p>FastAPI 使用 <strong>lifespan</strong> 异步上下文管理器管理启动和关闭逻辑，替代了旧版的 <code>on_event</code> 装饰器。</p>
+
+<pre><code class="language-python">from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 👉 启动时执行：初始化数据库连接、加载模型等
+    print("Application starting up...")
+    yield  # <-- 应用运行期间
+    # 👉 关闭时执行：释放资源、关闭连接等
+    print("Application shutting down...")
+
+app = FastAPI(lifespan=lifespan)</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  中 <code>create_app()</code> 函数展示了完整的应用工厂模式，包含 lifespan、中间件注册、路由挂载等。
+</div>
+
+<hr>
+
+<h2>2. 路由与路径操作</h2>
+
+<h3>2.1 HTTP 方法与装饰器</h3>
+<p>FastAPI 为每个 HTTP 方法提供了对应的装饰器：</p>
+
+<table>
+  <thead>
+    <tr><th>装饰器</th><th>HTTP 方法</th><th>典型用途</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>@app.get()</code></td><td>GET</td><td>获取资源</td></tr>
+    <tr><td><code>@app.post()</code></td><td>POST</td><td>创建资源</td></tr>
+    <tr><td><code>@app.put()</code></td><td>PUT</td><td>全量更新资源</td></tr>
+    <tr><td><code>@app.patch()</code></td><td>PATCH</td><td>部分更新资源</td></tr>
+    <tr><td><code>@app.delete()</code></td><td>DELETE</td><td>删除资源</td></tr>
+  </tbody>
+</table>
+
+<h3>2.2 路径参数 vs 查询参数</h3>
+
+<pre><code class="language-python">from fastapi import FastAPI
+
+app = FastAPI()
+
+# 路径参数：URL 路径的一部分，用 {param} 标记
+@app.get("/items/{item_id}")
+async def get_item(item_id: int):  # 自动转换为 int
+    return {"item_id": item_id}
+
+# 查询参数：URL 中 ?key=value 的部分
+@app.get("/items/")
+async def list_items(skip: int = 0, limit: int = 100):
+    return {"skip": skip, "limit": limit}
+
+# 请求示例：
+# GET /items/42          → item_id=42 (路径参数)
+# GET /items/?skip=0&limit=5  → skip=0, limit=5 (查询参数)</code></pre>
+
+<h3>2.3 路由顺序很重要</h3>
+<p>FastAPI 按注册顺序匹配路由。如果路径参数和固定路径冲突，固定路径必须放在前面：</p>
+
+<pre><code class="language-python"># ❌ 错误：/items/me 会被 /items/{item_id} 先匹配，item_id="me"
+@app.get("/items/{item_id}")
+async def get_item(item_id: int): ...
+
+@app.get("/items/me")
+async def get_my_items(): ...
+
+# ✅ 正确：固定路径在前
+@app.get("/items/me")
+async def get_my_items(): ...
+
+@app.get("/items/{item_id}")
+async def get_item(item_id: int): ...</code></pre>
+
+<div class="callout callout-devtools">
+  <strong>DevTools 提示</strong>：在浏览器开发者工具的 Network 面板中观察请求，注意请求 URL 中路径参数和查询参数的区别。FastAPI 自动将查询参数映射到函数参数，无需手动解析。
+</div>
+
+<hr>
+
+<h2>3. 请求体（Request Body）</h2>
+
+<h3>3.1 Pydantic 模型作为请求体</h3>
+<p>POST/PUT/PATCH 请求通常携带 JSON 请求体。FastAPI 通过 Pydantic 模型自动解析和验证：</p>
+
+<pre><code class="language-python">from pydantic import BaseModel, Field
+
+class ItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=500)
+    price: float = Field(gt=0)
+    tags: list[str] = Field(default_factory=list)
+
+@app.post("/items/", response_model=ItemResponse, status_code=201)
+async def create_item(item_in: ItemCreate):  # FastAPI 自动解析 JSON → ItemCreate
+    # 如果请求体不符合 ItemCreate 的约束，FastAPI 自动返回 422 错误
+    return item_in</code></pre>
+
+<h3>3.2 自动解析与验证</h3>
+<p>当请求到达时，FastAPI 自动执行：</p>
+<ol>
+  <li>读取请求体的 JSON 数据</li>
+  <li>用 Pydantic 模型解析并验证</li>
+  <li>验证失败时返回 <strong>422 Unprocessable Entity</strong>，附带详细错误信息</li>
+  <li>验证成功后将模型实例传入路由函数</li>
+</ol>
+
+<h3>3.3 422 状态码的含义</h3>
+<p><strong>422 Unprocessable Entity</strong> 表示服务器理解请求的内容类型和语法，但无法处理其中的数据。在 FastAPI 中，这通常意味着请求体通过了 JSON 解析，但未通过 Pydantic 验证。</p>
+
+<pre><code class="language-json">// 422 响应示例：price 为负数，name 为空
+{
+  "detail": [
+    {
+      "type": "string_too_short",
+      "loc": ["body", "name"],
+      "msg": "String should have at least 1 character",
+      "input": ""
+    },
+    {
+      "type": "greater_than",
+      "loc": ["body", "price"],
+      "msg": "Input should be greater than 0",
+      "input": -1
+    }
+  ]
+}</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  定义了 <code>ItemCreate</code> 模型，包含 <code>field_validator</code> 和 <code>model_validator</code>；
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  展示了如何将 <code>ItemCreate</code> 用作请求体参数。
+</div>
+
+<hr>
+
+<h2>4. 响应模型</h2>
+
+<h3>4.1 <code>response_model</code> 参数</h3>
+<p>通过 <code>response_model</code> 指定响应的数据结构，FastAPI 会：</p>
+<ul>
+  <li>自动过滤掉模型中不存在的字段</li>
+  <li>将返回数据转换为 <code>response_model</code> 定义的格式</li>
+  <li>在 OpenAPI 文档中正确展示响应结构</li>
+</ul>
+
+<pre><code class="language-python">class ItemResponse(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    price: float
+
+@app.post("/items/", response_model=ItemResponse, status_code=201)
+async def create_item(item_in: ItemCreate, db: AsyncSession = Depends(get_db)):
+    # 即使 db 返回的对象有更多字段，response_model 也会自动过滤
+    item = await crud.create_item(db, item_in)
+    return item  # 自动按 ItemResponse 格式输出</code></pre>
+
+<h3>4.2 自动字段过滤</h3>
+<p>响应模型最重要的用途是<strong>控制输出</strong>：确保敏感字段（如密码哈希）不会泄露到 API 响应中。</p>
+
+<pre><code class="language-python">class UserResponse(BaseModel):
+    id: int
+    username: str
+    # 注意：没有 password_hash 字段！
+
+@app.get("/users/me", response_model=UserResponse)
+async def get_current_user(user = Depends(get_current_user)):
+    return user  # password_hash 被自动过滤掉</code></pre>
+
+<h3>4.3 状态码</h3>
+<p>通过 <code>status_code</code> 参数指定响应的 HTTP 状态码：</p>
+
+<pre><code class="language-python">from fastapi import status
+
+@app.post("/items/", status_code=status.HTTP_201_CREATED)  # 创建成功返回 201
+@app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)  # 删除成功返回 204
+@app.get("/items/", status_code=status.HTTP_200_OK)  # 默认 200</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  中 <code>ItemResponse</code> 使用了 <code>from_attributes=True</code> 配置，使其能直接从 SQLAlchemy ORM 对象转换；
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  中每个路由都指定了 <code>response_model</code> 和 <code>status_code</code>。
+</div>
+
+<hr>
+
+<h2>交互式演示</h2>
+
+<!-- Demo 1: GET /health -->
+<div class="demo-panel" id="demo-health">
+  <div class="demo-panel-header">演示 1：GET /health — 最简端点</div>
+  <div class="demo-panel-body">
+    <p>最简单的健康检查端点，无需参数，直接返回应用状态。</p>
+    <div class="demo-request">
+      <span class="demo-request-label">Request</span>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/health</span>
+      <button onclick="apiCall('GET', '/health')">发送请求</button>
+    </div>
+    <div class="demo-response">
+      <span class="demo-response-label">Response</span>
+      <div class="demo-response-status" id="demo-health-status"></div>
+      <pre class="demo-response-body" id="demo-health-body"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: GET /items/?skip=0&limit=5 -->
+<div class="demo-panel" id="demo-list">
+  <div class="demo-panel-header">演示 2：GET /items/ — 查询参数分页</div>
+  <div class="demo-panel-body">
+    <p>通过 <code>skip</code> 和 <code>limit</code> 查询参数控制分页。修改参数值观察不同的返回结果。</p>
+    <div class="demo-request">
+      <span class="demo-request-label">Request</span>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/?skip=<input id="demo-list-skip" type="number" value="0" style="width:4em">&amp;limit=<input id="demo-list-limit" type="number" value="5" style="width:4em"></span>
+      <button onclick="apiCall('GET', '/items/?skip=' + document.getElementById('demo-list-skip').value + '&limit=' + document.getElementById('demo-list-limit').value)">发送请求</button>
+    </div>
+    <div class="demo-response">
+      <span class="demo-response-label">Response</span>
+      <div class="demo-response-status" id="demo-list-status"></div>
+      <pre class="demo-response-body" id="demo-list-body"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 3: POST /items/ -->
+<div class="demo-panel" id="demo-create">
+  <div class="demo-panel-header">演示 3：POST /items/ — 创建资源</div>
+  <div class="demo-panel-body">
+    <p>发送 JSON 请求体创建新 Item。尝试修改字段值，观察验证效果（如 <code>price</code> 为负数、<code>name</code> 为空）。</p>
+    <div class="demo-request">
+      <span class="demo-request-label">Request</span>
+      <span class="demo-request-method post">POST</span>
+      <span class="demo-request-url">/items/</span>
+      <button onclick="apiCall('POST', '/items/', {body: readJsonBody('demo-create-body')})">发送请求</button>
+    </div>
+    <textarea id="demo-create-body" class="demo-body-editor" rows="8">{
+  "name": "Widget",
+  "description": "A useful widget for testing",
+  "price": 9.99,
+  "tags": ["tool", "demo"]
+}</textarea>
+    <div class="demo-response">
+      <span class="demo-response-label">Response</span>
+      <div class="demo-response-status" id="demo-create-status"></div>
+      <pre class="demo-response-body" id="demo-create-body-resp"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 4: GET /items/{item_id} -->
+<div class="demo-panel" id="demo-get">
+  <div class="demo-panel-header">演示 4：GET /items/{item_id} — 路径参数</div>
+  <div class="demo-panel-body">
+    <p>通过路径参数获取指定 ID 的 Item。先通过演示 3 创建一个 Item，然后用返回的 <code>id</code> 查询。</p>
+    <div class="demo-request">
+      <span class="demo-request-label">Request</span>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/<input id="demo-get-id" type="number" value="1" style="width:4em"></span>
+      <button onclick="apiCall('GET', '/items/' + document.getElementById('demo-get-id').value)">发送请求</button>
+    </div>
+    <div class="demo-response">
+      <span class="demo-response-label">Response</span>
+      <div class="demo-response-status" id="demo-get-status"></div>
+      <pre class="demo-response-body" id="demo-get-body"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  <strong>DevTools 提示</strong>：点击"发送请求"后，在浏览器开发者工具的 Network 面板中查看完整的请求和响应。注意：
+  <ul>
+    <li>GET 请求的参数出现在 URL 中，POST 请求的数据在 Request Payload 中</li>
+    <li>422 响应的 <code>detail</code> 数组精确指出哪个字段验证失败</li>
+    <li>201 响应表示资源创建成功，响应体包含自动生成的 <code>id</code></li>
+  </ul>
+</div>
+
+<hr>
+
+<h2>面试要点</h2>
+
+<div class="callout callout-interview">
+  <ol>
+    <li><strong>FastAPI 的应用工厂模式有什么好处？</strong><br>
+    将应用创建封装在函数中，便于创建多个实例（如测试时用不同配置）、延迟初始化、以及按需注册中间件和路由。</li>
+    <li><strong>路径参数和查询参数有什么区别？</strong><br>
+    路径参数是 URL 路径的一部分（<code>/items/42</code>），用于标识资源；查询参数是 <code>?</code> 后的键值对（<code>?skip=0&limit=5</code>），用于过滤和分页。FastAPI 通过函数参数是否有默认值来区分：无默认值→路径参数，有默认值→查询参数。</li>
+    <li><strong>422 和 400 状态码有什么区别？</strong><br>
+    400 Bad Request 表示请求本身格式有问题（如无效 JSON）；422 Unprocessable Entity 表示请求格式正确但数据验证失败（如字段值不满足约束）。FastAPI 的 Pydantic 验证失败返回 422。</li>
+    <li><strong>为什么要用 <code>response_model</code> 而不直接返回字典？</strong><br>
+    <code>response_model</code> 提供：自动字段过滤（防止敏感数据泄露）、类型转换和验证、OpenAPI 文档生成、响应数据一致性保证。</li>
+    <li><strong><code>status_code</code> 参数和响应中手动设置状态码有什么区别？</strong><br>
+    <code>status_code</code> 参数在 OpenAPI 文档中声明了默认状态码，同时设置实际响应状态码。手动设置（<code>Response.status_code</code>）只影响实际响应，不更新文档。推荐使用参数方式。</li>
+    <li><strong>路由注册顺序为什么重要？</strong><br>
+    FastAPI 按注册顺序匹配路由。路径参数 <code>{param}</code> 是通配的，如果放在固定路径前面，会"吞掉"本应匹配固定路径的请求。固定路径必须注册在路径参数路由之前。</li>
+  </ol>
+</div>
+{% endblock %}

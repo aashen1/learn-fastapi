@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}CH4. 依赖注入 - Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>CH4. 依赖注入 (Dependency Injection)</h1>
+<p>依赖注入（DI）是 FastAPI 最强大的特性之一。它让你以声明式的方式复用逻辑——数据库会话、分页参数、认证用户——而无需在每个路由中重复编写。</p>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>4.1 依赖注入概念</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<h3>什么是依赖注入？</h3>
+<p>依赖注入是一种设计模式：组件不自己创建它需要的依赖，而是由外部（框架）提供。在 FastAPI 中，你通过 <code>Depends()</code> 声明"我需要什么"，框架在请求到来时自动调用依赖函数并将结果注入。</p>
+
+<pre><code class="language-python">from fastapi import Depends
+
+async def get_db():
+    """依赖函数：提供数据库会话"""
+    async with SessionLocal() as session:
+        yield session
+
+@router.get("/items/")
+async def list_items(db: AsyncSession = Depends(get_db)):
+    # FastAPI 自动调用 get_db()，把返回值赋给 db
+    # 你只管用 db，不用关心它怎么来的
+    ...</code></pre>
+
+<h3>为什么需要 DI？</h3>
+<ul>
+  <li><strong>复用</strong>：同一段逻辑（如获取数据库会话）写一次，多处注入</li>
+  <li><strong>解耦</strong>：路由函数不关心依赖的创建细节，只关心接口</li>
+  <li><strong>可测试</strong>：测试时可以用 <code>app.dependency_overrides</code> 替换真实依赖为 mock</li>
+  <li><strong>生命周期管理</strong>：依赖函数可以用 <code>yield</code> 管理资源（如数据库事务的提交/回滚）</li>
+</ul>
+
+<h3>依赖解析与缓存</h3>
+<p>在同一个请求中，如果多个参数都 <code>Depends()</code> 同一个依赖函数，FastAPI 默认<strong>只调用一次</strong>，后续复用缓存结果。这意味着：</p>
+
+<pre><code class="language-python">@router.get("/items/")
+async def list_items(
+    db1: AsyncSession = Depends(get_db),   # 调用 get_db()
+    db2: AsyncSession = Depends(get_db),   # 复用上面的结果，不再调用
+):
+    assert db1 is db2  # True！同一个对象</code></pre>
+
+<p>如果需要每次都重新调用，可以使用 <code>Depends(get_db, use_cache=False)</code>。</p>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>FastAPI 依赖注入的缓存机制是怎样的？</summary>
+    <div class="answer">
+      <p>FastAPI 在同一个请求内缓存依赖结果。如果多个参数依赖同一个函数，该函数只执行一次，后续参数拿到同一个返回值。缓存的粒度是<strong>单次请求</strong>，不同请求之间不会共享缓存。</p>
+      <p>这个设计很合理：数据库会话应该在同一请求内共享（保证事务一致性），但不同请求之间必须隔离。</p>
+    </div>
+  </details>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>4.2 常见用法</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<h3>数据库会话注入</h3>
+<p>这是最常见的用法——每个需要数据库的路由都注入一个数据库会话：</p>
+
+<pre><code class="language-python"># db/engine.py
+async def get_db() -> AsyncIterator[AsyncSession]:
+    """FastAPI 依赖：yield 一个数据库会话，请求结束后自动提交/回滚。"""
+    async with factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise</code></pre>
+
+<pre><code class="language-python"># routers/items.py
+@router.post("/", status_code=201)
+async def create_item(item_in: ItemCreate, db: AsyncSession = Depends(get_db)):
+    item = await crud.create_item(db, item_in)
+    return ItemResponse.model_validate(item)</code></pre>
+
+<h3>分页参数复用</h3>
+<p>分页参数（skip、limit）在所有列表接口中都需要，用 DI 封装后只需声明一次：</p>
+
+<pre><code class="language-python"># dependencies.py
+from dataclasses import dataclass
+from fastapi import Query
+
+@dataclass
+class PaginationParams:
+    """通用分页参数，可复用于所有列表端点。"""
+    skip: int = Query(default=0, ge=0, description="Number of records to skip")
+    limit: int = Query(default=100, ge=1, le=1000, description="Max records to return")</code></pre>
+
+<pre><code class="language-python"># 在路由中使用
+@router.get("/items/")
+async def list_items(pagination: PaginationParams = Depends()):
+    items = await crud.get_items(db, skip=pagination.skip, limit=pagination.limit)
+    return items</code></pre>
+
+<p>注意 <code>Depends()</code> 不传参数——FastAPI 会根据 <code>PaginationParams</code> 的类型自动解析。这是因为 <code>PaginationParams</code> 是一个 dataclass，FastAPI 会自动从查询参数中填充其字段。</p>
+
+<h3>认证用户注入</h3>
+<p>需要认证的路由注入当前用户，依赖链自动串联：</p>
+
+<pre><code class="language-python"># auth/dependencies.py
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),   # 从 Header 提取 token
+    db: AsyncSession = Depends(get_db),     # 注入数据库会话
+) -> UserResponse:
+    payload = decode_access_token(token)
+    if payload is None:
+        raise HTTPException(401, "Could not validate credentials")
+    user = await get_user_by_username(db, payload.get("sub"))
+    if user is None:
+        raise HTTPException(401, "User not found")
+    return UserResponse.model_validate(user)</code></pre>
+
+<pre><code class="language-python"># 在路由中使用
+@router.get("/me")
+async def read_current_user(current_user: UserResponse = Depends(get_current_user)):
+    return current_user</code></pre>
+
+<p>依赖可以<strong>嵌套</strong>：<code>get_current_user</code> 自身依赖 <code>oauth2_scheme</code> 和 <code>get_db</code>，FastAPI 会递归解析整条依赖链。</p>
+
+<div class="callout callout-source">
+  查看项目中的依赖定义：
+  <a class="source-link" href="#">dependencies.py</a>
+  <a class="source-link" href="#">auth/dependencies.py</a>
+  <a class="source-link" href="#">db/engine.py</a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>4.3 全局依赖</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p>有些依赖需要在<strong>所有路由</strong>上生效（如计时、限流、日志），可以在 <code>FastAPI()</code> 或 <code>APIRouter()</code> 层面声明：</p>
+
+<pre><code class="language-python"># 全局依赖 — 应用于所有路由
+app = FastAPI(dependencies=[Depends(verify_api_key)])
+
+# 路由级依赖 — 应用于该 Router 下所有路由
+router = APIRouter(
+    prefix="/admin",
+    dependencies=[Depends(require_admin)],
+)</code></pre>
+
+<p>全局依赖的返回值不会被注入到路由函数参数中——它只执行副作用（如校验、计时）。如果需要返回值，仍然要在路由参数中显式声明 <code>Depends()</code>。</p>
+
+<p>本项目中的 <code>TimingMiddleware</code> 虽然是以中间件形式实现的，但效果类似全局依赖——每个请求都会经过它，并在响应头中添加 <code>X-Process-Time</code>。</p>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>4.4 类作为依赖</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p>除了函数，类也可以作为依赖。FastAPI 会自动解析类的 <code>__init__</code> 参数：</p>
+
+<pre><code class="language-python"># dataclass 作为依赖
+@dataclass
+class PaginationParams:
+    skip: int = Query(default=0, ge=0)
+    limit: int = Query(default=100, ge=1, le=1000)
+
+# FastAPI 自动从查询参数填充 skip 和 limit
+@router.get("/items/")
+async def list_items(pagination: PaginationParams = Depends()):
+    ...</code></pre>
+
+<h3>类依赖 vs 函数依赖</h3>
+<table>
+  <thead>
+    <tr><th>特性</th><th>函数依赖</th><th>类依赖</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>声明方式</td><td><code>Depends(func)</code></td><td><code>Depends()</code> 或 <code>Depends(Cls)</code></td></tr>
+    <tr><td>参数来源</td><td>函数参数自动解析</td><td><code>__init__</code> 参数自动解析</td></tr>
+    <tr><td>适合场景</td><td>有副作用（DB 会话、认证）</td><td>纯数据容器（分页参数、过滤条件）</td></tr>
+    <tr><td>可读性</td><td>逻辑集中在一个函数</td><td>数据与行为封装在一起</td></tr>
+  </tbody>
+</table>
+
+<p>经验法则：<strong>有副作用的用函数，纯数据的用类</strong>。</p>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>Depends() 不传参数和 Depends(func) 有什么区别？</summary>
+    <div class="answer">
+      <p><code>Depends()</code> 不传参数时，FastAPI 根据参数的<strong>类型注解</strong>来推断依赖。例如 <code>pagination: PaginationParams = Depends()</code>，FastAPI 看到类型是 <code>PaginationParams</code>，就会自动实例化它并从请求中填充字段。</p>
+      <p><code>Depends(func)</code> 则显式指定依赖函数，FastAPI 调用 <code>func()</code> 并将返回值注入。这种方式更灵活，适合有复杂逻辑的依赖。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>依赖函数用 yield 有什么好处？</summary>
+    <div class="answer">
+      <p><code>yield</code> 让依赖函数可以在请求完成后执行清理逻辑（类似 <code>try/finally</code>）。典型场景是数据库会话：请求前创建会话（yield 之前），请求后提交或回滚（yield 之后）。这保证了资源总是被正确释放，即使路由函数抛出异常。</p>
+    </div>
+  </details>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<h2>4.5 交互演示</h2>
+<!-- ═══════════════════════════════════════════════════ -->
+
+<p>通过以下演示体验依赖注入的实际效果。注意观察分页参数的默认值行为和响应头中的计时信息。</p>
+
+<!-- Demo 1: No pagination params -->
+<div class="demo-panel" id="demo-no-pagination">
+  <div class="demo-panel-header">Demo 1: 不传分页参数 — 使用默认值</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <p>不传 <code>skip</code> 和 <code>limit</code>，PaginationParams 使用默认值 skip=0, limit=100。</p>
+    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-no-pagination'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to see the response</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 2: With pagination -->
+<div class="demo-panel" id="demo-pagination">
+  <div class="demo-panel-header">Demo 2: 传入分页参数 — skip=0, limit=2</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/?skip=0&amp;limit=2</span>
+    </div>
+    <p>传入 <code>skip=0</code> 和 <code>limit=2</code>，PaginationParams 从查询参数中获取值。观察返回的列表长度。</p>
+    <button onclick="apiCall('GET', '/items/?skip=0&limit=2', {panelId: 'demo-pagination'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" to see the paginated response</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Demo 3: Timing header -->
+<div class="demo-panel" id="demo-timing">
+  <div class="demo-panel-header">Demo 3: 观察响应头 — X-Process-Time</div>
+  <div class="demo-panel-body">
+    <div class="demo-request">
+      <div class="demo-request-label">Request</div>
+      <span class="demo-request-method get">GET</span>
+      <span class="demo-request-url">/items/</span>
+    </div>
+    <p>发送请求后，展开下方的 <strong>Headers</strong> 查看 <code>X-Process-Time</code> 响应头。这是 TimingMiddleware 添加的，记录了服务器处理该请求的耗时（毫秒）。</p>
+    <button onclick="apiCall('GET', '/items/', {panelId: 'demo-timing'})">Send Request</button>
+    <div class="demo-response">
+      <div class="demo-response-label">Response</div>
+      <span class="demo-response-status">---</span>
+      <details class="demo-response-headers">
+        <summary>Headers</summary>
+        <pre class="demo-response-headers-content"></pre>
+      </details>
+      <pre class="demo-response-body">Click "Send Request" and check the Headers section</pre>
+    </div>
+  </div>
+</div>
+
+<div class="callout callout-devtools">
+  <p>发送 Demo 3 的请求后，在 DevTools → Network 中点击该请求，切换到 <strong>Headers</strong> 标签页，滚动到 <strong>Response Headers</strong> 区域，找到 <code>X-Process-Time</code>。这个值表示服务器处理该请求花费的毫秒数。</p>
+  <p>对比不同接口的耗时，可以直观感受数据库查询、序列化等环节的性能开销。</p>
+</div>
+
+<div class="callout callout-interview">
+  <details class="interview-qa">
+    <summary>FastAPI 中中间件和全局依赖有什么区别？</summary>
+    <div class="answer">
+      <p><strong>中间件</strong>作用于 HTTP 层，在 ASGI 应用之前/之后执行，可以修改请求和响应（如添加响应头、CORS 处理）。它对路由是透明的。</p>
+      <p><strong>全局依赖</strong>是 FastAPI 的 DI 机制，在路由匹配之后、处理函数之前执行。它可以访问路由参数，也可以抛出 HTTPException 来中断请求。</p>
+      <p>选择原则：需要修改原始请求/响应用中间件；需要访问路由上下文或抛出业务异常用全局依赖。</p>
+    </div>
+  </details>
+  <details class="interview-qa">
+    <summary>如何在测试中替换依赖？</summary>
+    <div class="answer">
+      <p>使用 <code>app.dependency_overrides</code>：</p>
+      <pre><code class="language-python">app.dependency_overrides[get_db] = override_get_db
+# 测试期间 get_db 会被替换为 override_get_db
+# 测试结束后清理：
+app.dependency_overrides.clear()</code></pre>
+      <p>这是 FastAPI DI 最强大的测试特性——无需 mock 整个应用，只需替换特定依赖。</p>
+    </div>
+  </details>
+</div>
+
+{% endblock %}

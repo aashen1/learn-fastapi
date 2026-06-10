@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}CH1. Python 前置知识 — Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>Python 前置知识</h1>
+<p>在正式学习 FastAPI 之前，我们需要掌握几个 Python 核心概念。FastAPI 的设计深度依赖这些特性，理解它们是写出优雅、高效 API 代码的基础。</p>
+
+<hr>
+
+<h2>1. 类型注解（Type Hints）</h2>
+
+<h3>1.1 基本类型注解</h3>
+<p>Python 3.5+ 引入了类型注解语法，让你可以为变量、函数参数和返回值标注期望的类型。类型注解在运行时<strong>不会被强制执行</strong>，但它们是 IDE 提示、静态检查工具（mypy）以及 FastAPI 自动文档和验证的基础。</p>
+
+<pre><code class="language-python"># 基本类型注解
+name: str = "FastAPI"
+version: float = 0.115
+is_ready: bool = True
+
+# 函数参数与返回值注解
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+# 没有返回值时用 None 或 -> None
+def log(message: str) -> None:
+    print(message)</code></pre>
+
+<h3>1.2 容器类型</h3>
+<p>Python 3.9+ 允许直接使用 <code>list[str]</code>、<code>dict[str, int]</code> 等泛型语法，不再需要从 <code>typing</code> 导入 <code>List</code>、<code>Dict</code>。</p>
+
+<pre><code class="language-python"># 容器类型注解
+tags: list[str] = ["fastapi", "python"]
+prices: dict[str, float] = {"widget": 9.99}
+ids: set[int] = {1, 2, 3}
+coordinates: tuple[float, float] = (39.9, 116.4)
+
+# 嵌套容器
+matrix: list[list[int]] = [[1, 2], [3, 4]]
+user_ages: dict[str, int] = {"alice": 30, "bob": 25}</code></pre>
+
+<h3>1.3 Optional 与联合类型</h3>
+<p><code>str | None</code>（Python 3.10+）等价于 <code>Optional[str]</code>，表示该值可以为指定类型或 <code>None</code>。FastAPI 会据此判断字段是否必填。</p>
+
+<pre><code class="language-python">from typing import Optional
+
+# Python 3.10+ 写法（推荐）
+description: str | None = None
+
+# 等价的旧写法
+description: Optional[str] = None
+
+# 多种类型联合
+value: str | int | None = None</code></pre>
+
+<h3>1.4 为什么 FastAPI 依赖类型注解？</h3>
+<p>FastAPI 的核心魔法在于：它读取你的类型注解，自动完成以下工作：</p>
+<ul>
+  <li><strong>请求解析</strong>：将 JSON 请求体自动转换为 Pydantic 模型实例</li>
+  <li><strong>数据验证</strong>：根据类型和约束自动校验输入数据</li>
+  <li><strong>自动文档</strong>：生成 OpenAPI Schema，驱动 Swagger UI / ReDoc</li>
+  <li><strong>依赖注入</strong>：通过 <code>Depends()</code> 机制自动解析和注入依赖</li>
+</ul>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：本项目中的类型注解实战——
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  中 <code>ItemCreate</code> 使用了 <code>str | None</code>、<code>list[str]</code>、<code>Field()</code> 等类型注解；
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/dependencies.py</a>
+  中 <code>PaginationParams</code> 使用了 <code>Query()</code> 注解查询参数。
+</div>
+
+<hr>
+
+<h2>2. 装饰器（Decorators）</h2>
+
+<h3>2.1 函数是一等公民</h3>
+<p>在 Python 中，函数是<strong>一等公民</strong>（first-class citizen）：可以赋值给变量、作为参数传递、作为返回值返回。这是装饰器的基础。</p>
+
+<pre><code class="language-python"># 函数可以赋值给变量
+def say_hello(name: str) -> str:
+    return f"Hello, {name}"
+
+greet = say_hello
+print(greet("FastAPI"))  # Hello, FastAPI
+
+# 函数可以作为参数传递
+def apply(func, value):
+    return func(value)
+
+print(apply(say_hello, "World"))  # Hello, World
+
+# 函数可以作为返回值
+def make_multiplier(factor: int):
+    def multiply(x: int) -> int:
+        return x * factor
+    return multiply
+
+double = make_multiplier(2)
+print(double(5))  # 10</code></pre>
+
+<h3>2.2 装饰器原理</h3>
+<p>装饰器本质上是一个<strong>接收函数并返回新函数</strong>的高阶函数。<code>@decorator</code> 语法只是语法糖。</p>
+
+<pre><code class="language-python"># 手写一个简单装饰器
+def log_call(func):
+    def wrapper(*args, **kwargs):
+        print(f"Calling {func.__name__}...")
+        result = func(*args, **kwargs)
+        print(f"{func.__name__} returned {result}")
+        return result
+    return wrapper
+
+# 使用 @ 语法糖
+@log_call
+def add(a: int, b: int) -> int:
+    return a + b
+
+add(3, 5)
+# 输出:
+# Calling add...
+# add returned 8
+
+# 等价于：
+# add = log_call(add)</code></pre>
+
+<h3>2.3 FastAPI 中的装饰器</h3>
+<p>FastAPI 的路由注册就是装饰器的典型应用。<code>@app.get("/")</code> 将函数注册为处理 GET 请求的路由处理器。</p>
+
+<pre><code class="language-python">from fastapi import FastAPI
+
+app = FastAPI()
+
+# @app.get("/") 做了两件事：
+# 1. 声明该函数处理 GET 请求
+# 2. 将路径 "/" 映射到该函数
+@app.get("/")
+def read_root():
+    return {"message": "Hello, FastAPI!"}
+
+# 等价于手动注册：
+# def read_root(): ...
+# app.add_api_route("/", read_root, methods=["GET"])</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：本项目
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  中的 <code>@app.get("/health")</code>，以及
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  中的 <code>@router.get("/")</code>、<code>@router.post("/")</code> 等装饰器用法。
+</div>
+
+<hr>
+
+<h2>3. async/await 基础</h2>
+
+<h3>3.1 同步 vs 异步：餐厅类比</h3>
+<p>想象一家餐厅的点餐流程：</p>
+<ul>
+  <li><strong>同步模式</strong>：服务员点完一单 → 厨房做完 → 上菜 → 再点下一单。其他客人只能排队等待。</li>
+  <li><strong>异步模式</strong>：服务员点完一单 → 把订单交给厨房 → <strong>不等厨房做完</strong>，立刻去点下一单。厨房做好后通知服务员上菜。</li>
+</ul>
+<p>异步模式的核心是：在等待 I/O（网络、数据库、文件）的时候，不要阻塞，去做别的事。</p>
+
+<h3>3.2 基本用法</h3>
+
+<pre><code class="language-python">import asyncio
+
+# 定义异步函数
+async def fetch_data(url: str) -> str:
+    print(f"开始请求 {url}...")
+    await asyncio.sleep(2)  # 模拟网络 I/O（不阻塞事件循环）
+    print(f"{url} 请求完成")
+    return f"data from {url}"
+
+# 并发执行多个异步任务
+async def main():
+    # 三个请求并发执行，总耗时约 2 秒而非 6 秒
+    results = await asyncio.gather(
+        fetch_data("api/users"),
+        fetch_data("api/items"),
+        fetch_data("api/orders"),
+    )
+    print(results)
+
+asyncio.run(main())</code></pre>
+
+<h3>3.3 何时在 FastAPI 中使用 async？</h3>
+
+<table>
+  <thead>
+    <tr><th>场景</th><th>推荐</th><th>原因</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>网络请求（HTTP 调用、外部 API）</td>
+      <td><code>async def</code></td>
+      <td>等待 I/O 时可释放事件循环</td>
+    </tr>
+    <tr>
+      <td>数据库查询（async 驱动）</td>
+      <td><code>async def</code></td>
+      <td>SQLAlchemy async session 是异步的</td>
+    </tr>
+    <tr>
+      <td>CPU 密集计算</td>
+      <td><code>def</code>（同步）</td>
+      <td>避免阻塞事件循环，FastAPI 会在线程池中运行</td>
+    </tr>
+    <tr>
+      <td>简单逻辑、无 I/O</td>
+      <td>都可以</td>
+      <td>性能差异可忽略</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout callout-devtools">
+  <strong>DevTools 提示</strong>：FastAPI 对 <code>async def</code> 和普通 <code>def</code> 路由处理器都支持。如果你在 <code>async def</code> 中执行了阻塞操作（如 <code>time.sleep()</code>、同步数据库调用），会拖慢整个服务。遇到性能瓶颈时，检查是否有阻塞调用混入了异步函数。
+</div>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：本项目
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/routers/items.py</a>
+  中所有路由处理器都使用了 <code>async def</code>，配合 SQLAlchemy 的异步 session；
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/app.py</a>
+  中的 <code>lifespan</code> 函数也是异步上下文管理器。
+</div>
+
+<hr>
+
+<h2>4. Pydantic 入门</h2>
+
+<h3>4.1 BaseModel：数据模型基类</h3>
+<p>Pydantic 是 FastAPI 的数据验证引擎。通过继承 <code>BaseModel</code> 定义数据模型，Pydantic 会自动：</p>
+<ul>
+  <li>解析输入数据并强制类型转换（如字符串 <code>"42"</code> → 整数 <code>42</code>）</li>
+  <li>根据注解验证数据合法性</li>
+  <li>提供清晰的错误信息</li>
+</ul>
+
+<pre><code class="language-python">from pydantic import BaseModel, Field
+
+class ItemCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100, description="Item name")
+    description: str | None = Field(default=None, max_length=500)
+    price: float = Field(gt=0, description="Price must be positive")
+    tags: list[str] = Field(default_factory=list)
+
+# 自动类型转换
+item = ItemCreate(name="Widget", description="A widget", price="9.99", tags=["tool"])
+print(item.price)        # 9.99 (float, 自动从字符串转换)
+print(item.model_dump()) # {'name': 'Widget', 'description': 'A widget', 'price': 9.99, 'tags': ['tool']}
+
+# 验证失败时抛出 ValidationError
+from pydantic import ValidationError
+try:
+    ItemCreate(name="", price=-1)
+except ValidationError as e:
+    print(e.error_count())  # 2 (name 太短, price 非正数)</code></pre>
+
+<h3>4.2 Field：字段约束与元数据</h3>
+<p><code>Field()</code> 为模型字段添加约束条件和文档元数据：</p>
+
+<pre><code class="language-python">from pydantic import BaseModel, Field
+
+class User(BaseModel):
+    username: str = Field(
+        min_length=3,
+        max_length=20,
+        pattern=r"^[a-zA-Z0-9_]+$",
+        description="Alphanumeric username",
+        examples=["alice_2024"],
+    )
+    age: int = Field(ge=0, le=150, description="User age")
+    email: str = Field(pattern=r"^[\w.-]+@[\w.-]+\.\w+$")</code></pre>
+
+<h3>4.3 pydantic-settings：配置管理</h3>
+<p><code>pydantic-settings</code> 扩展了 Pydantic，让模型能从环境变量和 <code>.env</code> 文件自动加载配置。FastAPI 项目通常用它管理数据库 URL、密钥等环境相关配置。</p>
+
+<pre><code class="language-python">from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",          # 从 .env 文件读取
+        case_sensitive=False,     # 环境变量名不区分大小写
+    )
+
+    app_name: str = "my-app"
+    database_url: str = ""
+    secret_key: str = "dev-secret"
+
+# 自动从环境变量加载，无需手动 os.getenv()
+settings = Settings()</code></pre>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/models/item.py</a>
+  展示了完整的 Pydantic 模型定义（<code>ItemCreate</code>、<code>ItemUpdate</code>、<code>ItemResponse</code>），包含 <code>field_validator</code> 和 <code>model_validator</code>；
+  <a class="source-link" href="https://github.com" onclick="return false">src/learn_fastapi/config.py</a>
+  使用 <code>pydantic-settings</code> 的 <code>BaseSettings</code> 管理应用配置。
+</div>
+
+<hr>
+
+<h2>面试要点</h2>
+
+<div class="callout callout-interview">
+  <ol>
+    <li><strong>Python 类型注解在运行时会被强制执行吗？</strong><br>
+    不会。类型注解只是提示，运行时不做检查。但 FastAPI 利用类型注解在框架层做请求验证和文档生成。</li>
+    <li><strong><code>str | None</code> 和 <code>Optional[str]</code> 有什么区别？</strong><br>
+    功能完全等价。<code>Optional[str]</code> 是 <code>typing</code> 模块的写法，<code>str | None</code> 是 Python 3.10+ 的原生联合类型语法，推荐后者。</li>
+    <li><strong>装饰器 <code>@app.get("/")</code> 背后做了什么？</strong><br>
+    它调用 <code>app.get("/")</code>，返回一个装饰器函数，该函数将被装饰的函数注册为路径 "/" 的 GET 请求处理器。等价于 <code>app.add_api_route("/", handler, methods=["GET"])</code>。</li>
+    <li><strong>FastAPI 中 <code>async def</code> 和 <code>def</code> 路由处理器有什么区别？</strong><br>
+    <code>async def</code> 在事件循环中直接执行；普通 <code>def</code> 会被 FastAPI 放入线程池执行。CPU 密集型任务应使用同步 <code>def</code>，避免阻塞事件循环。</li>
+    <li><strong>Pydantic 的 <code>BaseModel</code> 和 <code>dataclass</code> 有什么区别？</strong><br>
+    <code>BaseModel</code> 提供自动数据验证、类型强制转换、JSON 序列化和错误信息。<code>dataclass</code> 是标准库的轻量数据容器，不做验证。FastAPI 使用 Pydantic 模型做请求/响应验证。</li>
+    <li><strong>pydantic-settings 的 <code>BaseSettings</code> 如何加载配置？</strong><br>
+    按优先级从高到低：构造函数显式传参 → 环境变量 → <code>.env</code> 文件 → 字段默认值。</li>
+  </ol>
+</div>
+{% endblock %}

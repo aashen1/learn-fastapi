@@ -1,0 +1,471 @@
+/* ── Layout ──────────────────────────────────────────── */
+
+.tutorial-nav {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+
+.nav-brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.tutorial-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.tutorial-sidebar {
+  position: sticky;
+  top: 1rem;
+  font-size: 0.85rem;
+}
+
+.tutorial-sidebar ul {
+  list-style: none;
+  padding: 0;
+}
+
+.tutorial-sidebar li {
+  margin-bottom: 0.25rem;
+}
+
+.tutorial-sidebar a {
+  display: block;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--pico-border-radius);
+  text-decoration: none;
+  color: var(--pico-muted-color);
+  transition: all 0.15s;
+}
+
+.tutorial-sidebar a:hover {
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+}
+
+.tutorial-sidebar a.active {
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  font-weight: 600;
+}
+
+.tutorial-content {
+  max-width: 800px;
+}
+
+.chapter-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2rem;
+}
+
+@media (max-width: 768px) {
+  .tutorial-layout {
+    grid-template-columns: 1fr;
+  }
+  .tutorial-sidebar {
+    position: static;
+    border-bottom: 1px solid var(--pico-muted-border-color);
+    padding-bottom: 1rem;
+  }
+}
+
+/* ── Demo Panel ─────────────────────────────────────── */
+
+.demo-panel {
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  margin: 1.5rem 0;
+  overflow: hidden;
+}
+
+.demo-panel-header {
+  background: var(--pico-muted-border-color);
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.demo-panel-body {
+  padding: 1rem;
+}
+
+.demo-request {
+  margin-bottom: 0.75rem;
+}
+
+.demo-request-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pico-muted-color);
+  margin-bottom: 0.25rem;
+}
+
+.demo-request-method {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: monospace;
+  margin-right: 0.5rem;
+}
+
+.demo-request-method.get { background: #61affe22; color: #61affe; }
+.demo-request-method.post { background: #49cc9022; color: #49cc90; }
+.demo-request-method.put { background: #fca13022; color: #fca130; }
+.demo-request-method.delete { background: #f93e3e22; color: #f93e3e; }
+
+.demo-request-url {
+  font-family: monospace;
+  font-size: 0.9rem;
+}
+
+.demo-body-editor {
+  width: 100%;
+  min-height: 80px;
+  font-family: monospace;
+  font-size: 0.85rem;
+  padding: 0.5rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-background-color);
+  margin: 0.5rem 0;
+  resize: vertical;
+}
+
+.demo-response {
+  margin-top: 0.75rem;
+}
+
+.demo-response-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pico-muted-color);
+  margin-bottom: 0.25rem;
+}
+
+.demo-response-status {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.demo-response-status.success { background: #49cc9022; color: #49cc90; }
+.demo-response-status.error { background: #f93e3e22; color: #f93e3e; }
+.demo-response-status.warn { background: #fca13022; color: #fca130; }
+
+.demo-response-body {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  font-family: monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+}
+
+.demo-response-headers {
+  font-size: 0.8rem;
+  color: var(--pico-muted-color);
+  margin-top: 0.25rem;
+}
+
+.demo-response-headers summary {
+  cursor: pointer;
+}
+
+/* ── Callout Boxes ──────────────────────────────────── */
+
+.callout {
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  margin: 1rem 0;
+  border-left: 4px solid;
+}
+
+.callout-devtools {
+  background: #e3f2fd;
+  border-color: #1976d2;
+}
+
+.callout-devtools::before {
+  content: "DevTools Tip";
+  display: block;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #1976d2;
+  margin-bottom: 0.25rem;
+}
+
+.callout-source {
+  background: #e8f5e9;
+  border-color: #388e3c;
+}
+
+.callout-source::before {
+  content: "Source Code";
+  display: block;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #388e3c;
+  margin-bottom: 0.25rem;
+}
+
+.callout-interview {
+  background: #fff3e0;
+  border-color: #f57c00;
+}
+
+.callout-interview::before {
+  content: "Interview Point";
+  display: block;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #f57c00;
+  margin-bottom: 0.25rem;
+}
+
+.callout-warning {
+  background: #fce4ec;
+  border-color: #c62828;
+}
+
+.callout-warning::before {
+  content: "Warning";
+  display: block;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #c62828;
+  margin-bottom: 0.25rem;
+}
+
+/* ── Code blocks ────────────────────────────────────── */
+
+pre[class*="language-"] {
+  border-radius: var(--pico-border-radius);
+  font-size: 0.85rem;
+}
+
+code[class*="language-"] {
+  font-size: 0.85rem;
+}
+
+/* Inline code */
+article code:not([class*="language-"]) {
+  padding: 0.15em 0.4em;
+  font-size: 0.85em;
+  border-radius: 3px;
+  background: var(--pico-muted-border-color);
+}
+
+/* ── Source file links ──────────────────────────────── */
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: monospace;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+  background: var(--pico-muted-border-color);
+  border-radius: 3px;
+  text-decoration: none;
+  color: var(--pico-primary);
+}
+
+.source-link:hover {
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+}
+
+/* ── Chapter cards on index ─────────────────────────── */
+
+.chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.chapter-card {
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  padding: 1rem 1.25rem;
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.15s;
+}
+
+.chapter-card:hover {
+  border-color: var(--pico-primary);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.chapter-card h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.chapter-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--pico-muted-color);
+}
+
+/* ── Hero section ───────────────────────────────────── */
+
+.hero {
+  text-align: center;
+  padding: 3rem 0 2rem;
+}
+
+.hero h1 {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.hero p {
+  font-size: 1.1rem;
+  color: var(--pico-muted-color);
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* ── Quick start steps ──────────────────────────────── */
+
+.quick-start {
+  max-width: 500px;
+  margin: 2rem auto;
+}
+
+.quick-start ol {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+}
+
+.quick-start ol li {
+  counter-increment: step;
+  padding: 0.75rem 0;
+  padding-left: 3rem;
+  position: relative;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+
+.quick-start ol li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* ── Interview Q&A ──────────────────────────────────── */
+
+.interview-qa {
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  margin: 1rem 0;
+  overflow: hidden;
+}
+
+.interview-qa summary {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+  background: var(--pico-background-color);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.interview-qa summary::after {
+  content: "+";
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.interview-qa[open] summary::after {
+  content: "\2212";
+}
+
+.interview-qa .answer {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+  background: var(--pico-muted-border-color);
+}
+
+/* ── WebSocket demo ─────────────────────────────────── */
+
+.ws-demo {
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.ws-messages {
+  height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  padding: 0.5rem;
+  font-family: monospace;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+  background: #1e1e1e;
+  color: #d4d4d4;
+}
+
+.ws-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ws-input-row input {
+  flex: 1;
+}
+
+/* ── Loading spinner ────────────────────────────────── */
+
+.demo-loading {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--pico-muted-border-color);
+  border-top-color: var(--pico-primary);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
