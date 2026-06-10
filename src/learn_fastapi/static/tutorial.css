@@ -207,7 +207,7 @@
 }
 
 .callout-devtools::before {
-  content: "DevTools Tip";
+  content: "开发者工具提示 DevTools Tip";
   display: block;
   font-weight: 700;
   font-size: 0.85rem;
@@ -221,7 +221,7 @@
 }
 
 .callout-source::before {
-  content: "Source Code";
+  content: "源码参考 Source Code";
   display: block;
   font-weight: 700;
   font-size: 0.85rem;
@@ -235,7 +235,7 @@
 }
 
 .callout-interview::before {
-  content: "Interview Point";
+  content: "面试要点 Interview Point";
   display: block;
   font-weight: 700;
   font-size: 0.85rem;
@@ -249,7 +249,7 @@
 }
 
 .callout-warning::before {
-  content: "Warning";
+  content: "注意 Warning";
   display: block;
   font-weight: 700;
   font-size: 0.85rem;
