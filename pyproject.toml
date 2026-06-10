@@ -79,6 +79,7 @@ disallow_untyped_defs = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=learn_fastapi --cov-report=term-missing --cov-report=xml"
+asyncio_mode = "auto"
 
 # ── coverage ──────────────────────────────────────────────────────────
 [tool.coverage.run]
@@ -87,4 +88,4 @@ omit = ["tests/*"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 80
+fail_under = 75

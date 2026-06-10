@@ -47,6 +47,12 @@ class Settings(BaseSettings):
         description="Emit logs as JSON when true, otherwise use a colored console renderer.",
     )
 
+    # Database
+    database_url: str = Field(
+        default="",
+        description="Async database URL. Defaults to sqlite+aiosqlite:///./learn_fastapi.db if empty.",
+    )
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

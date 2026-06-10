@@ -94,10 +94,12 @@ class ItemResponse(BaseModel):
     """Schema for item responses returned to the client.
 
     Separated from create/update schemas to control what is exposed.
+    Supports creation from SQLAlchemy ORM objects via from_attributes=True.
     """
+
+    model_config = ConfigDict(from_attributes=True)
 
     id: int
     name: str
     description: str | None
     price: float
-    tags: list[str]

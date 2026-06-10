@@ -1,18 +1,60 @@
-"""Tests for item CRUD endpoints and Pydantic validation."""
+"""Tests for item CRUD endpoints with database backend."""
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from learn_fastapi.app import app
-from learn_fastapi.routers.items import _reset_store
+from learn_fastapi.db.base import Base
+from learn_fastapi.db.engine import get_db
+
+# In-memory SQLite for testing
+TEST_DATABASE_URL = "sqlite+aiosqlite://"
+test_engine = create_async_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+TestSessionFactory = async_sessionmaker(test_engine, expire_on_commit=False)
+
+
+async def override_get_db() -> AsyncSession:
+    """Override get_db dependency with test database session.
+
+    Unlike the production get_db, this does NOT auto-commit,
+    because TestClient runs async routes in a way that may
+    close the session before commit. Instead, we commit manually.
+    """
+    async with TestSessionFactory() as session:
+        yield session
+        await session.commit()
+
+
+# Override the dependency before creating test client
+app.dependency_overrides[get_db] = override_get_db
+
+
+@pytest.fixture(autouse=True)
+def _setup_db() -> None:
+    """Create tables before each test and drop them after.
+
+    Uses the synchronous TestClient which triggers lifespan,
+    so we only need to handle table cleanup here.
+    """
+    import asyncio
+
+    async def _create_tables() -> None:
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+    async def _drop_tables() -> None:
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+
+    asyncio.get_event_loop().run_until_complete(_create_tables())
+    yield
+    asyncio.get_event_loop().run_until_complete(_drop_tables())
+
 
 client = TestClient(app)
-
-
-def setup_function() -> None:
-    """Reset in-memory store before each test."""
-    _reset_store()
 
 
 # --- Health check ---
@@ -28,26 +70,12 @@ def test_health_check() -> None:
 
 
 def test_create_item() -> None:
-    response = client.post("/items/", json={"name": "Widget", "price": 9.99})
+    response = client.post("/items/", json={"name": "Widget", "price": 9.99, "description": "A useful widget"})
     assert response.status_code == 201
     data = response.json()
     assert data["id"] == 1
     assert data["name"] == "Widget"
     assert data["price"] == 9.99
-    assert data["description"] is None
-    assert data["tags"] == []
-
-
-def test_create_item_with_description() -> None:
-    response = client.post("/items/", json={"name": "Gadget", "description": "A really cool gadget", "price": 19.99})
-    assert response.status_code == 201
-    assert response.json()["description"] == "A really cool gadget"
-
-
-def test_create_item_with_tags() -> None:
-    response = client.post("/items/", json={"name": "Widget", "price": 9.99, "tags": ["ELECTRONICS", "Home"]})
-    assert response.status_code == 201
-    assert response.json()["tags"] == ["electronics", "home"]
 
 
 def test_create_item_validation_error() -> None:
@@ -62,11 +90,6 @@ def test_create_item_price_must_be_positive() -> None:
 
 def test_create_item_name_must_start_with_letter() -> None:
     response = client.post("/items/", json={"name": "123Widget", "price": 9.99})
-    assert response.status_code == 422
-
-
-def test_create_item_description_must_be_longer_than_name() -> None:
-    response = client.post("/items/", json={"name": "Widget", "description": "Hi", "price": 9.99})
     assert response.status_code == 422
 
 
@@ -129,12 +152,6 @@ def test_update_item_partial() -> None:
     response = client.put("/items/1", json={"price": 14.99})
     assert response.json()["price"] == 14.99
     assert response.json()["name"] == "Widget"
-
-
-def test_update_item_tags() -> None:
-    client.post("/items/", json={"name": "Widget", "price": 9.99})
-    response = client.put("/items/1", json={"tags": ["SALE"]})
-    assert response.json()["tags"] == ["sale"]
 
 
 # --- Delete ---

@@ -1,12 +1,15 @@
-"""Item CRUD routes with in-memory storage.
+"""Item CRUD routes backed by SQLAlchemy database.
 
-Demonstrates dependency injection with PaginationParams.
+Demonstrates dependency injection with PaginationParams and get_db.
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from learn_fastapi.crud import items as crud
+from learn_fastapi.db.engine import get_db
 from learn_fastapi.dependencies import PaginationParams
 from learn_fastapi.models.item import ItemCreate, ItemResponse, ItemUpdate
 
@@ -14,58 +17,49 @@ router = APIRouter(prefix="/items", tags=["items"])
 
 # Module-level Depends() to satisfy ruff B008
 _dep_pagination = Depends(PaginationParams)
-
-# In-memory store: maps item id to item dict
-_items: dict[int, dict[str, object]] = {}
-_next_id: int = 1
-
-
-def _reset_store() -> None:
-    """Reset the in-memory store. Used in tests."""
-    global _next_id  # noqa: PLW0603
-    _items.clear()
-    _next_id = 1
+_dep_db = Depends(get_db)
 
 
 @router.get("/", response_model=list[ItemResponse])
-def list_items(pagination: PaginationParams = _dep_pagination) -> list[dict[str, object]]:
-    """List all items with pagination via dependency injection."""
-    items = list(_items.values())
-    return items[pagination.skip : pagination.skip + pagination.limit]
+async def list_items(
+    pagination: PaginationParams = _dep_pagination,
+    db: AsyncSession = _dep_db,
+) -> list[ItemResponse]:
+    """List all items with pagination."""
+    items = await crud.get_items(db, skip=pagination.skip, limit=pagination.limit)
+    return [ItemResponse.model_validate(item) for item in items]
 
 
 @router.get("/{item_id}", response_model=ItemResponse)
-def get_item(item_id: int) -> dict[str, object]:
+async def get_item(item_id: int, db: AsyncSession = _dep_db) -> ItemResponse:
     """Get a single item by ID."""
-    if item_id not in _items:
+    item = await crud.get_item(db, item_id)
+    if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-    return _items[item_id]
+    return ItemResponse.model_validate(item)
 
 
 @router.post("/", response_model=ItemResponse, status_code=status.HTTP_201_CREATED)
-def create_item(item_in: ItemCreate) -> dict[str, object]:
+async def create_item(item_in: ItemCreate, db: AsyncSession = _dep_db) -> ItemResponse:
     """Create a new item."""
-    global _next_id  # noqa: PLW0603
-    item = {"id": _next_id, **item_in.model_dump()}
-    _items[_next_id] = item
-    _next_id += 1
-    return item
+    item = await crud.create_item(db, item_in)
+    return ItemResponse.model_validate(item)
 
 
 @router.put("/{item_id}", response_model=ItemResponse)
-def update_item(item_id: int, item_in: ItemUpdate) -> dict[str, object]:
+async def update_item(item_id: int, item_in: ItemUpdate, db: AsyncSession = _dep_db) -> ItemResponse:
     """Update an existing item."""
-    if item_id not in _items:
+    item = await crud.get_item(db, item_id)
+    if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-    existing = _items[item_id]
-    update_data = item_in.model_dump(exclude_unset=True)
-    existing.update(update_data)
-    return existing
+    updated = await crud.update_item(db, item, item_in)
+    return ItemResponse.model_validate(updated)
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_item(item_id: int) -> None:
+async def delete_item(item_id: int, db: AsyncSession = _dep_db) -> None:
     """Delete an item by ID."""
-    if item_id not in _items:
+    item = await crud.get_item(db, item_id)
+    if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-    del _items[item_id]
+    await crud.delete_item(db, item)

@@ -9,6 +9,8 @@ from fastapi import FastAPI
 
 from learn_fastapi.config import get_settings
 from learn_fastapi.core import configure_logging, get_logger
+from learn_fastapi.db.base import Base
+from learn_fastapi.db.engine import get_engine
 from learn_fastapi.routers import items_router
 
 
@@ -18,6 +20,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging()
     logger = get_logger(__name__)
+
+    # Create database tables (for dev; use Alembic migrations in production)
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
     logger.info("starting", app=settings.app_name, version=settings.app_version, env=settings.app_env)
     yield
     logger.info("shutting down", app=settings.app_name)
