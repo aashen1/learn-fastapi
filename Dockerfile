@@ -34,4 +34,4 @@ COPY --from=build /app/.pixi/envs/prod /app/.pixi/envs/prod
 COPY --from=build --chmod=0755 /app/entrypoint.sh /app/entrypoint.sh
 
 ENTRYPOINT [ "/app/entrypoint.sh" ]
-CMD [ "python", "-m", "change_to_your_name" ]
+CMD [ "python", "-m", "learn_fastapi" ]

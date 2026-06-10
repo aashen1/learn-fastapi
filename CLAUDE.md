@@ -23,11 +23,11 @@ bash scripts/init.sh my-awesome-app "My awesome application" myorg/my-awesome-ap
 
 ### What the Script Does
 
-1. Renames `src/change_to_your_name/` → `src/<your_package>/`
+1. Renames `src/learn_fastapi/` → `src/<your_package>/`
 2. Replaces all placeholder strings in source files, configs, and docs:
-   - `change-to-your-name` (kebab-case) → your project name
-   - `change_to_your_name` (snake_case) → your package name
-   - `Change-to-your-name` (PascalCase) → your project title
+   - `learn-fastapi` (kebab-case) → your project name
+   - `learn_fastapi` (snake_case) → your package name
+   - `LearnFastapi` (PascalCase) → your project title
 3. Optionally updates description and GitHub owner/repo
 
 ### What to Do After init.sh

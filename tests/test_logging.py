@@ -6,8 +6,8 @@ import logging
 
 import pytest
 
-from change_to_your_name.config import get_settings
-from change_to_your_name.core import configure_logging, get_logger
+from learn_fastapi.config import get_settings
+from learn_fastapi.core import configure_logging, get_logger
 
 
 def test_configure_logging_is_idempotent() -> None:

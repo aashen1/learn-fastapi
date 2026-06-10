@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "change-to-your-name"
+name = "learn-fastapi"
 version = "0.1.0"
-description = "Change to your description"
+description = "Learning FastAPI"
 authors = [{ name = "Ash(GitHub@aashen1)" }]
 requires-python = ">=3.12"
 license = "MIT"
@@ -20,7 +20,7 @@ classifiers = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/change_to_your_name"]
+packages = ["src/learn_fastapi"]
 
 # ── Ruff ──────────────────────────────────────────────────────────────
 [tool.ruff]
@@ -57,7 +57,7 @@ max-returns = 6
 max-public-methods = 8
 
 [tool.ruff.lint.isort]
-known-first-party = ["change_to_your_name"]
+known-first-party = ["learn_fastapi"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -78,11 +78,11 @@ disallow_untyped_defs = false
 # ── pytest ────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=change_to_your_name --cov-report=term-missing --cov-report=xml"
+addopts = "--cov=learn_fastapi --cov-report=term-missing --cov-report=xml"
 
 # ── coverage ──────────────────────────────────────────────────────────
 [tool.coverage.run]
-source = ["src/change_to_your_name"]
+source = ["src/learn_fastapi"]
 omit = ["tests/*"]
 
 [tool.coverage.report]

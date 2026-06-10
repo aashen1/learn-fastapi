@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from change_to_your_name.config import get_settings
+from learn_fastapi.config import get_settings
 
 # All env vars that Settings reads; clearing them ensures each test
 # starts from the declared defaults rather than inheriting the host

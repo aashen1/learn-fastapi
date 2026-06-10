@@ -15,7 +15,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 try:
-    _DEFAULT_VERSION: str = version("change-to-your-name")
+    _DEFAULT_VERSION: str = version("learn-fastapi")
 except PackageNotFoundError:
     _DEFAULT_VERSION = "0.0.0"  # development mode fallback
 
@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    app_name: str = "change-to-your-name"
+    app_name: str = "learn-fastapi"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     app_debug: bool = True
     app_version: str = _DEFAULT_VERSION

@@ -5,13 +5,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from change_to_your_name.config import Settings, get_settings
+from learn_fastapi.config import Settings, get_settings
 
 
 def test_default_settings() -> None:
     """Defaults match the values declared in the Settings class."""
     settings = Settings()
-    assert settings.app_name == "change-to-your-name"
+    assert settings.app_name == "learn-fastapi"
     assert settings.app_env == "development"
     assert settings.app_debug is True
     assert settings.log_level == "INFO"

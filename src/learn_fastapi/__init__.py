@@ -1,11 +1,11 @@
-"""Change-to-your-name: A Python project."""
+"""LearnFastapi: A Python project."""
 
 from importlib.metadata import PackageNotFoundError, version
 
-from change_to_your_name.config import Settings, get_settings
+from learn_fastapi.config import Settings, get_settings
 
 try:
-    __version__ = version("change-to-your-name")
+    __version__ = version("learn-fastapi")
 except PackageNotFoundError:
     __version__ = "0.0.0"  # development mode fallback
 

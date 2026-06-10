@@ -1,5 +1,5 @@
-# change-to-your-name
-
+# learn-fastapi
+Learning FastAPI
 Change to your description.
 
 > **Template positioning**: This template is designed for production-grade web services/applications (5000+ lines). It ships with pydantic-settings, structlog, Docker, MkDocs, and ADR out of the box. If you need a library or CLI template, you may want to remove some dependencies.
@@ -14,7 +14,7 @@ Change to your description.
 bash scripts/init.sh <your-project-name> "[description]" "[github-owner/repo]"
 ```
 
-> **This is the recommended way.** The script renames the source directory and replaces all placeholder strings (`change-to-your-name`, `change_to_your_name`, `Change-to-your-name`) across the entire project. See the manual checklist below if you prefer to do it by hand.
+> **This is the recommended way.** The script renames the source directory and replaces all placeholder strings (`learn-fastapi`, `learn_fastapi`, `LearnFastapi`) across the entire project. See the manual checklist below if you prefer to do it by hand.
 
 4. Install dependencies:
 
@@ -34,22 +34,22 @@ After creating your repo from this template, search and replace the following:
 
 | # | File | What to replace | Old value | New value |
 |---|------|----------------|-----------|-----------|
-| 1 | `pyproject.toml` | `name`, `description`, `authors` | `change-to-your-name` | your project name |
-| 2 | `pixi.toml` | `name`, `authors`, `version` | `change-to-your-name` | your project name |
-| 3 | `src/change_to_your_name/` | **Rename directory** | `change_to_your_name` | your package name |
-| 4 | `.env.example` | `APP_NAME` | `change-to-your-name` | your project name |
+| 1 | `pyproject.toml` | `name`, `description`, `authors` | `learn-fastapi` | your project name |
+| 2 | `pixi.toml` | `name`, `authors`, `version` | `learn-fastapi` | your project name |
+| 3 | `src/learn_fastapi/` | **Rename directory** | `learn_fastapi` | your package name |
+| 4 | `.env.example` | `APP_NAME` | `learn-fastapi` | your project name |
 | 5 | `SECURITY.md` | `<owner>/<repo>` | `<owner>/<repo>` | your GitHub owner/repo |
 | 6 | `CONTRIBUTING.md` | `<your-username>` | `<your-username>` | your GitHub username |
-| 7 | `Dockerfile` | `CMD` module path | `change_to_your_name` | your package name |
-| 8 | `src/.../__init__.py` | docstring | `Change-to-your-name` | your project name |
-| 9 | `src/.../__main__.py` | `app=` value | `change-to-your-name` | your project name |
-| 10 | `src/.../config.py` | `app_name` default | `change-to-your-name` | your project name |
-| 11 | `pyproject.toml` | `known-first-party` | `change_to_your_name` | your package name |
-| 12 | `pyproject.toml` | coverage `source` | `src/change_to_your_name` | `src/your_package` |
-| 13 | `pixi.toml` | pypi-dependencies key | `change-to-your-name` | your project name |
-| 14 | `mkdocs.yml` | `site_name` | `change-to-your-name` | your project name |
-| 15 | `docs/index.md` | title | `change-to-your-name` | your project name |
-| 16 | `docs/api.md` | mkdocstrings reference | `change_to_your_name` | your package name |
+| 7 | `Dockerfile` | `CMD` module path | `learn_fastapi` | your package name |
+| 8 | `src/.../__init__.py` | docstring | `LearnFastapi` | your project name |
+| 9 | `src/.../__main__.py` | `app=` value | `learn-fastapi` | your project name |
+| 10 | `src/.../config.py` | `app_name` default | `learn-fastapi` | your project name |
+| 11 | `pyproject.toml` | `known-first-party` | `learn_fastapi` | your package name |
+| 12 | `pyproject.toml` | coverage `source` | `src/learn_fastapi` | `src/your_package` |
+| 13 | `pixi.toml` | pypi-dependencies key | `learn-fastapi` | your project name |
+| 14 | `mkdocs.yml` | `site_name` | `learn-fastapi` | your project name |
+| 15 | `docs/index.md` | title | `learn-fastapi` | your project name |
+| 16 | `docs/api.md` | mkdocstrings reference | `learn_fastapi` | your package name |
 
 > **Tip**: You can also run `bash scripts/init.sh <your-project-name>` to automate all replacements.
 
@@ -68,7 +68,7 @@ After creating your repo from this template, search and replace the following:
 ## Project Structure
 
 ```
-src/change_to_your_name/   # Source code
+src/learn_fastapi/   # Source code
 tests/                      # Test suite
 docs/                       # Documentation
 ```

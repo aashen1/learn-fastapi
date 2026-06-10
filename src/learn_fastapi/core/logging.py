@@ -14,7 +14,7 @@ from typing import Any
 
 import structlog
 
-from change_to_your_name.config import get_settings
+from learn_fastapi.config import get_settings
 
 _configured: bool = False
 

@@ -1,4 +1,4 @@
-from change_to_your_name import Settings, __version__, get_settings
+from learn_fastapi import Settings, __version__, get_settings
 
 
 def test_version() -> None:

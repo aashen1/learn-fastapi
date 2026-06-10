@@ -13,8 +13,8 @@ Thank you for your interest in contributing to this project!
 1. Fork and clone the repository
 
    ```bash
-   git clone https://github.com/<your-username>/change-to-your-name.git
-   cd change-to-your-name
+   git clone https://github.com/<your-username>/learn-fastapi.git
+   cd learn-fastapi
    ```
 
    <!-- TODO: Replace <your-username> with your actual GitHub username -->

@@ -4,26 +4,21 @@ from __future__ import annotations
 
 from pytest_mock import MockerFixture
 
-from change_to_your_name import __main__ as entry
-from change_to_your_name import __version__
-from change_to_your_name.__main__ import main
+from learn_fastapi import __main__ as entry
+from learn_fastapi.__main__ import main
 
 
-def test_main_emits_startup_log(mocker: MockerFixture) -> None:
-    """``main()`` configures logging and emits a structured startup log."""
-    configure_spy = mocker.patch.object(entry, "configure_logging")
-    logger_spy = mocker.patch.object(entry, "get_logger")
+def test_main_starts_uvicorn(mocker: MockerFixture) -> None:
+    """``main()`` starts uvicorn with the FastAPI app."""
+    uvicorn_spy = mocker.patch.object(entry, "uvicorn")
 
     main()
 
-    configure_spy.assert_called_once_with()
-    logger_spy.assert_called_once_with("change_to_your_name.__main__")
-    bound = logger_spy.return_value
-    bound.info.assert_called_once_with("starting", app="change-to-your-name", version=__version__)
+    uvicorn_spy.run.assert_called_once_with(
+        "learn_fastapi.app:app", reload=True, host="0.0.0.0", port=8000
+    )
 
 
-def test_main_uses_logging_helper() -> None:
-    """The main module exposes ``main``, ``configure_logging`` and ``get_logger``."""
+def test_main_exposes_main() -> None:
+    """The main module exposes ``main``."""
     assert callable(entry.main)
-    assert hasattr(entry, "configure_logging")
-    assert hasattr(entry, "get_logger")
