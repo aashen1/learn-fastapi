@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from learn_fastapi.config import get_settings
 from learn_fastapi.core import configure_logging, get_logger
+from learn_fastapi.routers import items_router
 
 
 @asynccontextmanager
@@ -30,6 +31,15 @@ def create_app() -> FastAPI:
         version=settings.app_version,
         lifespan=lifespan,
     )
+
+    # Health check
+    @app.get("/health", tags=["health"])
+    def health_check() -> dict[str, str]:
+        return {"status": "ok"}
+
+    # Register routers
+    app.include_router(items_router)
+
     return app
 
 
