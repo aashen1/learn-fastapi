@@ -1,0 +1,82 @@
+[workspace]
+authors = ["Ash(GitHub@aashen1)"]
+channels = ["conda-forge"]
+name = "change-to-your-name"
+platforms = ["linux-64", "osx-64", "osx-arm64", "win-64"]
+# NOTE: Keep this version in sync with pyproject.toml [project].version
+version = "0.1.0"
+
+[tasks]
+# Code quality
+lint = "ruff check ."
+format = "ruff format ."
+typecheck = "mypy src/"
+# Testing
+test = "pytest"
+# Security
+security = "pip-audit"
+# Documentation
+docs = "mkdocs serve"
+docs-build = "mkdocs build"
+# Build
+build = "python -m build"
+
+[dependencies]
+python = "3.12.*"
+
+# ── Dev feature: editable install + dev tools ─────────────────────────
+[feature.dev.pypi-dependencies]
+# Project itself (editable install so pytest can import source code)
+change-to-your-name = { path = ".", editable = true }
+# Code quality
+ruff = "*"
+mypy = "*"
+# Testing
+pytest = "*"
+pytest-cov = "*"
+pytest-mock = ">=3.15.1, <4"
+# Security
+pip-audit = "*"
+# Git hooks
+pre-commit = "*"
+pre-commit-hooks = "*"
+conventional-pre-commit = ">=4.4.0, <5"
+# Documentation
+mkdocs = "*"
+mkdocs-material = "*"
+mkdocstrings = "*"
+mkdocstrings-python = "*"
+build = ">=1.5.0, <2"
+
+# ── Prod feature: non-editable install + runtime deps (for Docker) ────
+[feature.prod.pypi-dependencies]
+# Project itself (non-editable install, pixi builds wheel and installs it)
+change-to-your-name = { path = ".", editable = false }
+pydantic-settings = ">=2.14.1, <3"
+structlog = ">=25.5.0, <26"
+
+# ── Environments ──────────────────────────────────────────────────────
+[environments]
+# Default: dev environment with project + all dev tools
+# solve-group ensures default and prod use the same dependency versions
+default = { features = ["dev", "prod"], solve-group = "prod-group" }
+# Prod: Docker environment with project + runtime deps only
+prod = { features = ["prod"], solve-group = "prod-group" }
+
+
+[pypi-options]
+index-url = "https://pypi.mirrors.ustc.edu.cn/simple"
+# extra-index-urls = ["https://pypi.org/simple"]
+# index-strategy = "unsafe-best-match"
+# find-links = [
+# # Note: similar to --find-links option in pip.
+#     { url = 'https://mirrors.aliyun.com/pytorch-wheels/cu126' },
+#     { url = 'https://mirrors.aliyun.com/pytorch-wheels/cpu/' },
+#   # { path = 'D:/useradmin/torch_cache' },
+#   # { path = '.cache/torch/cuda_whl' },
+# ]
+
+# extra pixi global config:
+# [mirrors]
+# "https://conda.anaconda.org/bioconda" = ["https://mirrors.ustc.edu.cn/anaconda/cloud/bioconda/"]
+# "https://conda.anaconda.org/conda-forge" = ["https://mirrors.ustc.edu.cn/anaconda/cloud/conda-forge/"]
