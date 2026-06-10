@@ -1,0 +1,199 @@
+/* ── Docs Theme Toggle Bar ───────────────────────────── */
+
+.docs-toolbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 9999;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+}
+
+.docs-toolbar button {
+  background: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  color: inherit;
+}
+
+.docs-toolbar button:hover {
+  opacity: 0.8;
+}
+
+/* ── Theme Toggle Icon ──────────────────────────────── */
+
+.theme-icon-dark { display: none; }
+[data-theme="dark"] .theme-icon-light { display: none; }
+[data-theme="dark"] .theme-icon-dark { display: inline; }
+
+/* ── Swagger UI Dark Mode ──────────────────────────── */
+
+[data-theme="dark"] .swagger-ui {
+  background: #1a1a2e;
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .topbar {
+  background-color: #16213e;
+}
+
+[data-theme="dark"] .swagger-ui .info .title {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .info .base-url {
+  color: #aaa;
+}
+
+[data-theme="dark"] .swagger-ui .scheme-container {
+  background: #16213e;
+  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.3);
+}
+
+[data-theme="dark"] .swagger-ui .opblock-tag-section .opblock-tag {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .opblock .opblock-summary-method {
+  color: #fff;
+}
+
+[data-theme="dark"] .swagger-ui .opblock .opblock-summary-path {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .opblock .opblock-section-header {
+  background: #16213e;
+  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.3);
+}
+
+[data-theme="dark"] .swagger-ui .opblock .opblock-section-header label {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui table thead tr th,
+[data-theme="dark"] .swagger-ui table thead tr td {
+  background: #16213e;
+  color: #e0e0e0;
+  border-color: #333;
+}
+
+[data-theme="dark"] .swagger-ui table tbody tr td {
+  color: #ccc;
+  border-color: #333;
+}
+
+[data-theme="dark"] .swagger-ui .parameter__name {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .parameter__type {
+  color: #aaa;
+}
+
+[data-theme="dark"] .swagger-ui .response-col_status {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .response-col_description {
+  color: #ccc;
+}
+
+[data-theme="dark"] .swagger-ui .highlight-code .microlight {
+  background: #0d1117;
+}
+
+[data-theme="dark"] .swagger-ui input,
+[data-theme="dark"] .swagger-ui select,
+[data-theme="dark"] .swagger-ui textarea {
+  background: #16213e;
+  color: #e0e0e0;
+  border-color: #444;
+}
+
+[data-theme="dark"] .swagger-ui .model-box {
+  background: #16213e;
+}
+
+[data-theme="dark"] .swagger-ui .model {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui .model-toggle {
+  color: #aaa;
+}
+
+[data-theme="dark"] .swagger-ui .prop-type {
+  color: #82aaff;
+}
+
+[data-theme="dark"] .swagger-ui .prop-format {
+  color: #aaa;
+}
+
+[data-theme="dark"] .swagger-ui section.models h4 {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .swagger-ui section.models .model-container {
+  background: #16213e;
+}
+
+/* ── ReDoc Dark Mode ───────────────────────────────── */
+
+[data-theme="dark"] .redoc-wrap {
+  background: #1a1a2e;
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .redoc-wrap h1,
+[data-theme="dark"] .redoc-wrap h2,
+[data-theme="dark"] .redoc-wrap h3 {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .redoc-wrap .api-info > div > div:first-child > h1 {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .redoc-wrap menu {
+  background: #16213e;
+}
+
+[data-theme="dark"] .redoc-wrap .menu-content {
+  background: #16213e;
+}
+
+[data-theme="dark"] .redoc-wrap label {
+  color: #ccc;
+}
+
+[data-theme="dark"] .redoc-wrap a {
+  color: #82aaff;
+}
+
+[data-theme="dark"] .redoc-wrap code {
+  background: #16213e;
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .redoc-wrap table thead tr {
+  background: #16213e;
+}
+
+[data-theme="dark"] .redoc-wrap table th,
+[data-theme="dark"] .redoc-wrap table td {
+  border-color: #333;
+  color: #ccc;
+}
+
+[data-theme="dark"] .redoc-wrap .http-method label {
+  color: #fff;
+}
