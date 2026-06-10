@@ -1,12 +1,19 @@
-"""Item CRUD routes with in-memory storage."""
+"""Item CRUD routes with in-memory storage.
+
+Demonstrates dependency injection with PaginationParams.
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from learn_fastapi.dependencies import PaginationParams
 from learn_fastapi.models.item import ItemCreate, ItemResponse, ItemUpdate
 
 router = APIRouter(prefix="/items", tags=["items"])
+
+# Module-level Depends() to satisfy ruff B008
+_dep_pagination = Depends(PaginationParams)
 
 # In-memory store: maps item id to item dict
 _items: dict[int, dict[str, object]] = {}
@@ -21,10 +28,10 @@ def _reset_store() -> None:
 
 
 @router.get("/", response_model=list[ItemResponse])
-def list_items(skip: int = 0, limit: int = 100) -> list[dict[str, object]]:
-    """List all items with pagination."""
+def list_items(pagination: PaginationParams = _dep_pagination) -> list[dict[str, object]]:
+    """List all items with pagination via dependency injection."""
     items = list(_items.values())
-    return items[skip : skip + limit]
+    return items[pagination.skip : pagination.skip + pagination.limit]
 
 
 @router.get("/{item_id}", response_model=ItemResponse)
