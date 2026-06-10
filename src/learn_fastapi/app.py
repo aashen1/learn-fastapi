@@ -18,6 +18,8 @@ from learn_fastapi.exceptions import register_exception_handlers
 from learn_fastapi.middleware import TimingMiddleware
 from learn_fastapi.routers import items_router
 from learn_fastapi.routers.auth import router as auth_router
+from learn_fastapi.routers.upload import router as upload_router
+from learn_fastapi.routers.ws import router as ws_router
 
 
 @asynccontextmanager
@@ -67,6 +69,8 @@ def create_app() -> FastAPI:
     # Register routers
     app.include_router(items_router)
     app.include_router(auth_router)
+    app.include_router(upload_router)
+    app.include_router(ws_router)
 
     return app
 
