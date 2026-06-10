@@ -5,6 +5,15 @@
  * All API calls go to the same origin (this FastAPI app).
  */
 
+// ── Theme Toggle ──────────────────────────────────────
+
+function toggleTheme() {
+  var current = document.documentElement.getAttribute("data-theme");
+  var next = current === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("theme", next);
+}
+
 // ── Token Management ──────────────────────────────────
 
 function storeToken(token) {
@@ -204,6 +213,8 @@ function wsDisconnect() {
 // ── Init ──────────────────────────────────────────────
 
 document.addEventListener("DOMContentLoaded", () => {
+  var toggleBtn = document.getElementById("theme-toggle");
+  if (toggleBtn) toggleBtn.addEventListener("click", toggleTheme);
   updateAuthStatus();
   // Re-highlight any dynamically added code blocks
   if (window.Prism) Prism.highlightAll();
