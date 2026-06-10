@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}Ch0. Web API 基础 — Learn FastAPI{% endblock %}
+
+{% block content %}
+<h1>Web API 基础</h1>
+<p>在写第一行 FastAPI 代码之前，我们需要理解几个基本概念。如果你已经熟悉 HTTP 和 REST，可以快速浏览本章；如果你是第一次接触 Web 开发，请仔细阅读——这是后续所有章节的地基。</p>
+
+<hr>
+
+<h2>1. 什么是 API</h2>
+
+<h3>餐厅类比</h3>
+<p>想象你走进一家餐厅：</p>
+<ul>
+  <li><strong>菜单</strong>就是 API——它告诉你这里能提供什么服务</li>
+  <li><strong>服务员</strong>就是服务器——接收你的请求，转达给厨房，再把结果端给你</li>
+  <li><strong>厨房</strong>就是后端逻辑——真正干活的地方</li>
+  <li><strong>你</strong>就是客户端（浏览器、手机 App、其他程序）</li>
+</ul>
+<p>API（Application Programming Interface，应用程序编程接口）就是软件之间沟通的约定。你不需要知道厨房怎么炒菜，只需要按菜单点菜，就能得到结果。</p>
+
+<h3>Web API</h3>
+<p>Web API 是通过互联网访问的 API，使用 HTTP 协议通信。最常见的 Web API 风格是 <strong>REST</strong>（Representational State Transfer），它约定了如何用 URL 和 HTTP 方法来操作资源。</p>
+
+<hr>
+
+<h2>2. HTTP 协议基础</h2>
+
+<p>HTTP（HyperText Transfer Protocol）是 Web 通信的规则。每次你在浏览器里打开一个网页，背后就是一次 HTTP 请求-响应：</p>
+
+<pre><code class="language-text">客户端（浏览器）                           服务器
+      │                                      │
+      │  请求 (Request)                       │
+      │  GET /items/ HTTP/1.1                │
+      │  Host: localhost:8000                │
+      │  ──────────────────────────────────► │
+      │                                      │
+      │  响应 (Response)                      │
+      │  HTTP/1.1 200 OK                     │
+      │  Content-Type: application/json      │
+      │  ◄────────────────────────────────── │
+      │  [{"id": 1, "name": "Widget"}]       │</code></pre>
+
+<h3>请求的组成</h3>
+<table>
+  <thead>
+    <tr><th>部分</th><th>说明</th><th>示例</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>方法 (Method)</td><td>要做什么操作</td><td><code>GET</code>、<code>POST</code>、<code>PUT</code>、<code>DELETE</code></td></tr>
+    <tr><td>URL</td><td>操作哪个资源</td><td><code>/items/42</code></td></tr>
+    <tr><td>请求头 (Headers)</td><td>附加信息</td><td><code>Content-Type: application/json</code></td></tr>
+    <tr><td>请求体 (Body)</td><td>发送的数据</td><td><code>{"name": "Widget", "price": 9.99}</code></td></tr>
+  </tbody>
+</table>
+
+<h3>响应的组成</h3>
+<table>
+  <thead>
+    <tr><th>部分</th><th>说明</th><th>示例</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>状态码 (Status Code)</td><td>请求结果</td><td><code>200</code>（成功）、<code>404</code>（未找到）</td></tr>
+    <tr><td>响应头 (Headers)</td><td>附加信息</td><td><code>Content-Type: application/json</code></td></tr>
+    <tr><td>响应体 (Body)</td><td>返回的数据</td><td><code>{"id": 1, "name": "Widget"}</code></td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h2>3. HTTP 方法与 CRUD</h2>
+
+<p>CRUD 是四种基本数据操作的缩写：Create（创建）、Read（读取）、Update（更新）、Delete（删除）。HTTP 方法与 CRUD 一一对应：</p>
+
+<table>
+  <thead>
+    <tr><th>HTTP 方法</th><th>CRUD 操作</th><th>典型用途</th><th>示例</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET</code></td><td>Read</td><td>获取资源</td><td><code>GET /items/</code> 获取列表</td></tr>
+    <tr><td><code>POST</code></td><td>Create</td><td>创建资源</td><td><code>POST /items/</code> 创建新条目</td></tr>
+    <tr><td><code>PUT</code></td><td>Update</td><td>全量更新</td><td><code>PUT /items/1</code> 更新 ID=1</td></tr>
+    <tr><td><code>PATCH</code></td><td>Update</td><td>部分更新</td><td><code>PATCH /items/1</code> 更新部分字段</td></tr>
+    <tr><td><code>DELETE</code></td><td>Delete</td><td>删除资源</td><td><code>DELETE /items/1</code> 删除 ID=1</td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-devtools">
+  打开浏览器开发者工具（<kbd>F12</kbd>），切换到 <strong>Network</strong> 标签页，然后访问任意网站。你会看到大量 HTTP 请求——每个图片、脚本、API 调用都是一次请求-响应。点击任意请求可以查看它的方法、URL、请求头、响应状态码等细节。
+</div>
+
+<hr>
+
+<h2>4. 常见状态码</h2>
+
+<p>HTTP 状态码是三位数字，第一位表示类别：</p>
+
+<table>
+  <thead>
+    <tr><th>范围</th><th>类别</th><th>常见状态码</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>2xx</code></td>
+      <td>成功</td>
+      <td>
+        <code>200 OK</code> — 请求成功<br>
+        <code>201 Created</code> — 资源创建成功<br>
+        <code>204 No Content</code> — 成功但无返回内容（如删除）
+      </td>
+    </tr>
+    <tr>
+      <td><code>4xx</code></td>
+      <td>客户端错误</td>
+      <td>
+        <code>400 Bad Request</code> — 请求格式有误<br>
+        <code>401 Unauthorized</code> — 未认证<br>
+        <code>403 Forbidden</code> — 无权限<br>
+        <code>404 Not Found</code> — 资源不存在<br>
+        <code>422 Unprocessable Entity</code> — 数据验证失败
+      </td>
+    </tr>
+    <tr>
+      <td><code>5xx</code></td>
+      <td>服务器错误</td>
+      <td>
+        <code>500 Internal Server Error</code> — 服务器内部出错
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<p>在 FastAPI 中，422 是一个特别重要的状态码——当请求体的数据不符合 Pydantic 模型的校验规则时，FastAPI 自动返回 422，并附带详细的错误信息告诉你哪个字段出了什么问题。</p>
+
+<hr>
+
+<h2>5. JSON 格式</h2>
+
+<p>JSON（JavaScript Object Notation）是 Web API 最常用的数据格式。它本质上就是字符串形式的 Python 字典和列表：</p>
+
+<pre><code class="language-json">{
+  "id": 1,
+  "name": "Widget",
+  "price": 9.99,
+  "tags": ["tool", "demo"],
+  "in_stock": true,
+  "description": null
+}</code></pre>
+
+<h3>Python 与 JSON 对应关系</h3>
+<table>
+  <thead>
+    <tr><th>JSON</th><th>Python</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>对象 <code>{}</code></td><td><code>dict</code></td></tr>
+    <tr><td>数组 <code>[]</code></td><td><code>list</code></td></tr>
+    <tr><td>字符串 <code>"hello"</code></td><td><code>str</code></td></tr>
+    <tr><td>数字 <code>42</code> / <code>3.14</code></td><td><code>int</code> / <code>float</code></td></tr>
+    <tr><td>布尔 <code>true</code> / <code>false</code></td><td><code>True</code> / <code>False</code></td></tr>
+    <tr><td>空值 <code>null</code></td><td><code>None</code></td></tr>
+  </tbody>
+</table>
+
+<p>注意 JSON 的几个规则：键名必须用双引号，不能有尾逗号，布尔值是小写的 <code>true/false</code>，空值是 <code>null</code>。</p>
+
+<hr>
+
+<h2>6. 项目全景图</h2>
+
+<p>本教程的项目就是一个完整的 FastAPI Web API。在深入学习每个模块之前，先看一眼整体架构：</p>
+
+<pre><code class="language-text">浏览器 / 客户端
+    │ HTTP 请求
+    ▼
+┌──────────────────────────────────────────┐
+│  FastAPI 应用 (app.py)                    │
+│                                          │
+│  ┌──────────────┐  ┌──────────────────┐  │
+│  │  中间件栈      │  │  异常处理器       │  │
+│  │  middleware.py │  │  exceptions.py   │  │
+│  └──────┬───────┘  └────────┬─────────┘  │
+│         ▼                   ▼             │
+│  ┌────────────────────────────────────┐   │
+│  │  路由 (routers/)                    │   │
+│  │  items.py  auth.py  upload.py  ws.py│  │
+│  └──────────────┬─────────────────────┘   │
+│                 ▼                          │
+│  ┌────────────────────────────────────┐   │
+│  │  依赖注入 (Depends)                 │   │
+│  │  dependencies.py  auth/dependencies │  │
+│  └──────────────┬─────────────────────┘   │
+│                 ▼                          │
+│  ┌────────────────────────────────────┐   │
+│  │  CRUD 操作 (crud/)                  │   │
+│  │  items.py  users.py                 │   │
+│  └──────────────┬─────────────────────┘   │
+│                 ▼                          │
+│  ┌────────────────────────────────────┐   │
+│  │  数据模型                           │   │
+│  │  Pydantic (models/)  ORM (db/)      │   │
+│  └──────────────┬─────────────────────┘   │
+│                 ▼                          │
+│  ┌────────────────────────────────────┐   │
+│  │  数据库 (SQLite / PostgreSQL)       │   │
+│  └────────────────────────────────────┘   │
+└──────────────────────────────────────────┘</code></pre>
+
+<p>请求从浏览器发出，经过中间件和路由，到达 CRUD 操作，最终读写数据库。响应原路返回。每个方框对应项目中的一个源码文件，后续章节会逐一讲解。</p>
+
+<h3>本项目的 API 端点一览</h3>
+<table>
+  <thead>
+    <tr><th>方法</th><th>路径</th><th>功能</th><th>需要认证</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET</code></td><td><code>/health</code></td><td>健康检查</td><td>否</td></tr>
+    <tr><td><code>GET</code></td><td><code>/items/</code></td><td>获取 Item 列表</td><td>否</td></tr>
+    <tr><td><code>POST</code></td><td><code>/items/</code></td><td>创建 Item</td><td>否</td></tr>
+    <tr><td><code>GET</code></td><td><code>/items/{id}</code></td><td>获取单个 Item</td><td>否</td></tr>
+    <tr><td><code>PUT</code></td><td><code>/items/{id}</code></td><td>更新 Item</td><td>否</td></tr>
+    <tr><td><code>DELETE</code></td><td><code>/items/{id}</code></td><td>删除 Item</td><td>否</td></tr>
+    <tr><td><code>POST</code></td><td><code>/auth/register</code></td><td>注册用户</td><td>否</td></tr>
+    <tr><td><code>POST</code></td><td><code>/auth/token</code></td><td>登录获取 Token</td><td>否</td></tr>
+    <tr><td><code>GET</code></td><td><code>/auth/me</code></td><td>获取当前用户</td><td>是</td></tr>
+    <tr><td><code>POST</code></td><td><code>/upload/</code></td><td>上传文件</td><td>否</td></tr>
+    <tr><td><code>WS</code></td><td><code>/ws/echo</code></td><td>WebSocket 回声</td><td>否</td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-source">
+  <strong>源码参考</strong>：应用入口
+  <span class="source-link" title="在 IDE 中打开此文件">src/learn_fastapi/app.py</span>
+  中 <code>create_app()</code> 函数注册了所有路由和中间件，是整个项目的组装点。
+</div>
+
+<div class="callout callout-devtools">
+  现在就试试：打开浏览器访问 <code>http://localhost:8000/health</code>，你会看到 <code>{"status":"ok"}</code>——这就是一个最简单的 API 响应。然后在浏览器中访问 <code>http://localhost:8000/docs</code>，这是 FastAPI 自动生成的交互式 API 文档（Swagger UI），你可以直接在页面上测试每个端点。
+</div>
+{% endblock %}
